@@ -581,6 +581,7 @@ export async function POST({ params, request }) {
 				const active = s.players.filter((/** @type {any} */ player) => !player.eliminated);
 				if (action === 'randomiseSeats') {
 					if (!active.length) return json({ error: 'There are no active players to seat.' }, { status: 409 });
+					if (Math.ceil(active.length / 8) > Math.max(1, Number(s.maxTables) || 10)) return json({ error: `This venue is limited to ${s.maxTables} tables.` }, { status: 409 });
 					for (let i = active.length - 1; i > 0; i--) {
 						const j = Math.floor(Math.random() * (i + 1));
 						[active[i], active[j]] = [active[j], active[i]];
@@ -627,6 +628,12 @@ export async function POST({ params, request }) {
 							return json({ error: 'Table balance is out of date. Refresh and try again.' }, { status: 409 });
 						ids.add(id); destinations.add(key);
 					}
+					const plannedTables = new Set(active.map((/** @type {any} */ player) => {
+						const move = moves.find((/** @type {any} */ item) => Number(item.id) === Number(player.id));
+						return Number(move?.to ?? player.table);
+					}).filter((/** @type {number} */ table) => table > 0));
+					if (plannedTables.size > Math.max(1, Number(s.maxTables) || 10))
+						return json({ error: `This venue is limited to ${s.maxTables} tables.` }, { status: 409 });
 					for (const move of moves) {
 						const player = active.find((/** @type {any} */ item) => Number(item.id) === Number(move.id));
 						player.table = Number(move.to); player.seat = Number(move.seat);
