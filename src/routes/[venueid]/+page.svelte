@@ -3870,5 +3870,35 @@ function startCasting() {
 		}
 	}
 
+
+	.balance-layout-option {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 5px 12px;
+		width: 100%;
+		margin: 10px 0;
+		padding: 14px;
+		border: 1px solid #46534b;
+		border-radius: 10px;
+		background: #20282a;
+		color: #edf1ee;
+		text-align: left;
+		cursor: pointer;
+	}
+	.balance-layout-option:hover { border-color: #8fa99a; background: #293431; }
+	.balance-layout-option strong { font-size: 15px; }
+	.balance-layout-option span { grid-column: 1; color: #c1ccc4; font-size: 12px; }
+	.balance-layout-option small { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: #aab6ae; font-size: 11px; }
+	.balance-choice-cancel {
+		min-height: 38px;
+		padding: 8px 14px;
+		border: 1px solid #4b555a;
+		border-radius: 8px;
+		background: #2b3337;
+		color: #d6ddda;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
 </style>
 
