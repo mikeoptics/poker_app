@@ -1125,6 +1125,8 @@
 	}
 
 	function chooseBalanceTableCount(option) {
+		balanceChoiceOptions = [];
+		if (!option.moves.length) { balanceMessage = ''; balanceSuggestions = []; return; }
 		balanceSuggestions = option.moves;
 		balanceAction = 'move';
 		balanceMessage = `Use ${option.tableCount} tables (${option.sizes})? Move ${option.moves.length} player(s) to achieve this layout.`;
@@ -1172,13 +1174,13 @@
 					});
 				}
 				return { tableCount: targetCount, sizes: sizes.join(' / '), moves };
-			}).filter((option) => option.moves.length > 0);
+			});
 			if (options.length > 1) {
 				balanceChoiceOptions = options;
 				return;
 			}
 			if (options.length === 1) {
-				chooseBalanceTableCount(options[0]);
+				if (options[0].moves.length) chooseBalanceTableCount(options[0]);
 				return;
 			}
 			return;
@@ -2552,7 +2554,7 @@ function startCasting() {
 					<p>Both layouts keep every table between 5 and 8 players. Choose the arrangement you prefer.</p>
 					{#each balanceChoiceOptions as option (option.tableCount)}
 						<button class="balance-layout-option" type="button" onclick={() => chooseBalanceTableCount(option)}>
-							<strong>{option.tableCount} tables</strong><span>{option.sizes} players per table</span><small>{option.moves.length} player moves</small>
+							<strong>{option.tableCount} tables</strong><span>{option.sizes} players per table</span><small>{option.moves.length ? option.moves.length + ' player moves' : 'Keep current seating'}</small>
 						</button>
 					{/each}
 					<button class="balance-choice-cancel" type="button" onclick={() => (balanceChoiceOptions = [])}>Cancel</button>
