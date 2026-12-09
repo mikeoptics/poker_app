@@ -235,7 +235,46 @@ export async function GET({ params, url }) {
 	if (!valid(params.venueid)) return json({ error: 'Invalid venue ID.' }, { status: 400 });
 	try {
 		return await withVenueWriteLock(params.venueid, async () => {
-			const s = await read(params.venueid);
+			let s = await read(params.venueid);
+			// A newly selected venue has no database row yet. Initialise it on the
+			// first GET so the page can load before its normal autosave begins.
+			// This runs under the per-venue write lock, so concurrent first loads
+			// cannot overwrite an existing tournament.
+			if (!s) {
+				const levels = [
+					{ sb: 25, bb: 50, minutes: 15, game: 'NLH' },
+					{ sb: 50, bb: 100, minutes: 15, game: 'NLH' },
+					{ sb: 100, bb: 200, minutes: 15, game: 'NLH' },
+					{ sb: 200, bb: 400, minutes: 15, game: 'NLH' },
+					{ sb: 0, bb: 0, minutes: 15, break: true }
+				];
+				const now = Date.now();
+				s = {
+					venueName: '',
+					levels,
+					players: [],
+					nextPlayerId: 1,
+					currentLevel: 0,
+					levelDurationMs: levels[0].minutes * 60_000,
+					remainingMs: levels[0].minutes * 60_000,
+					levelEndsAt: null,
+					running: false,
+					tournamentStarted: false,
+					soundEnabled: true,
+					announcementEnabled: true,
+					buyInAmount: 5,
+					maxRebuys: 0,
+					maxTopUps: 0,
+					mixedGames: false,
+					redtoothPlayers: [],
+					eliminationEvent: null,
+					announcementEvent: null,
+					tableMoveEvent: null,
+					tableNames: {},
+					updatedAt: now
+				};
+				await persist(params.venueid, s);
+			}
 			const eliminationMigrationChanged = ensureEliminationTimestamps(s);
 			if (eliminationMigrationChanged) await persist(params.venueid, s);
 			if (s?.running && Array.isArray(s.levels) && s.levels.length) {
