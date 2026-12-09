@@ -239,11 +239,13 @@
 
 	/** @type {{id:number; name:string; from:number; to:number; seat:number}[]} */
 	let balanceSuggestions = $state([]);
+	let balanceChoiceOptions = $state([]);
 
 	let showClock = $state(false);
 	let showSettings = $state(false);
 	let maxRebuys = $state(0);
 	let maxTopUps = $state(0);
+	let maxTables = $state(10);
 	let clockRemaining = $state(30);
 	let clockRunning = $state(false);
 
@@ -1122,41 +1124,81 @@
 		}
 	}
 
+	function chooseBalanceTableCount(option) {
+		balanceSuggestions = option.moves;
+		balanceAction = 'move';
+		balanceMessage = `Use ${option.tableCount} tables (${option.sizes})? Move ${option.moves.length} player(s) to achieve this layout.`;
+		balanceChoiceOptions = [];
+	}
+
 	function rebalanceTables() {
 		balanceSuggestions = [];
+		balanceChoiceOptions = [];
 		balanceMessage = '';
-
 		const active = players.filter((player) => !player.eliminated && Number(player.table) > 0);
 		if (!active.length) return;
-
 		const grouped = new Map();
 		for (const player of active) {
 			if (!grouped.has(player.table)) grouped.set(player.table, []);
 			grouped.get(player.table).push(player);
 		}
 		const tableIds = [...grouped.keys()].sort((a, b) => a - b);
-		const requiredTables = Math.ceil(active.length / 8);
 		const counts = new Map(tableIds.map((id) => [id, grouped.get(id).length]));
+		const playerCount = active.length;
+		const candidateCounts = [tableIds.length, tableIds.length + 1].filter((count) =>
+			count >= 1 && count <= maxTables &&
+			Math.floor(playerCount / count) >= 5 &&
+			Math.ceil(playerCount / count) <= 8
+		);
+		if (candidateCounts.length) {
+			const options = candidateCounts.map((targetCount) => {
+				const targetIds = tableIds.slice(0, Math.min(targetCount, tableIds.length));
+				while (targetIds.length < targetCount) targetIds.push(Math.max(0, ...tableIds) + (targetIds.length - tableIds.length) + 1);
+				const baseSize = Math.floor(playerCount / targetCount);
+				const extra = playerCount % targetCount;
+				const remaining = [...active].sort((a, b) => a.table - b.table || a.seat - b.seat);
+				const moves = [];
+				const sizes = [];
+				for (let index = 0; index < targetIds.length; index += 1) {
+					const target = targetIds[index];
+					const targetSize = baseSize + (index < extra ? 1 : 0);
+					const keep = remaining.filter((player) => Number(player.table) === target).slice(0, targetSize);
+					const chosen = [...keep];
+					for (const player of keep) remaining.splice(remaining.indexOf(player), 1);
+					while (chosen.length < targetSize && remaining.length) chosen.push(remaining.shift());
+					sizes.push(targetSize);
+					chosen.forEach((player, seatIndex) => {
+						if (Number(player.table) !== target || Number(player.seat) !== seatIndex + 1) moves.push({ id: player.id, name: player.name, from: Number(player.table), to: target, seat: seatIndex + 1 });
+					});
+				}
+				return { tableCount: targetCount, sizes: sizes.join(' / '), moves };
+			}).filter((option) => option.moves.length > 0);
+			if (options.length > 1) {
+				balanceChoiceOptions = options;
+				return;
+			}
+			if (options.length === 1) {
+				chooseBalanceTableCount(options[0]);
+				return;
+			}
+			return;
+		}
+
+		// For very small fields or layouts outside the 5–8 target range, retain
+		// the existing merge/split and seat-balancing behaviour.
+		const requiredTables = Math.ceil(active.length / 8);
 		/** @param {number} tableId @param {any[]} [plannedMoves] */
 		const nextSeat = (tableId, plannedMoves = []) => {
-			const occupied = new Set([
-				...active.filter((player) => player.table === tableId).map((player) => player.seat),
-				...plannedMoves.filter((move) => move.to === tableId).map((move) => move.seat)
-			]);
+			const occupied = new Set([...active.filter((player) => player.table === tableId).map((player) => player.seat), ...plannedMoves.filter((move) => move.to === tableId).map((move) => move.seat)]);
 			for (let seat = 1; seat <= 8; seat += 1) if (!occupied.has(seat)) return seat;
 			return null;
 		};
-
-		// More physical tables than the player count requires: recommend closing the
-		// smallest table and distributing its players into tables with spare seats.
 		if (tableIds.length > requiredTables) {
 			balanceAction = 'merge';
 			const sourceTable = [...tableIds].sort((a, b) => counts.get(a) - counts.get(b))[0];
 			const destinations = tableIds.filter((id) => id !== sourceTable);
 			for (const player of grouped.get(sourceTable)) {
-				const destination = destinations
-					.filter((id) => counts.get(id) < 8)
-					.sort((a, b) => counts.get(a) - counts.get(b))[0];
+				const destination = destinations.filter((id) => counts.get(id) < 8).sort((a, b) => counts.get(a) - counts.get(b))[0];
 				if (destination === undefined) break;
 				const seat = nextSeat(destination, balanceSuggestions);
 				if (seat === null) continue;
@@ -1164,35 +1206,23 @@
 				counts.set(sourceTable, counts.get(sourceTable) - 1);
 				counts.set(destination, counts.get(destination) + 1);
 			}
-			if (balanceSuggestions.length) {
-				const destinationTables = [...new Set(balanceSuggestions.map((move) => move.to))];
-				balanceMessage = destinationTables.length === 1
-					? `Merge Table ${sourceTable} into Table ${destinationTables[0]}?`
-					: `Merge Table ${sourceTable} and distribute its players across Tables ${destinationTables.join(', ')}?`;
-			}
+			if (balanceSuggestions.length) balanceMessage = `Merge Table ${sourceTable} and redistribute its players?`;
 			return;
 		}
-
-		// Too few tables or a table exceeding eight: recommend opening a new table.
 		if (tableIds.length < requiredTables || Math.max(...counts.values()) > 8) {
+			if (tableIds.length >= maxTables) {
+				balanceMessage = `This venue is limited to ${maxTables} tables. Increase Maximum tables in settings to open another table.`;
+				return;
+			}
 			balanceAction = 'split';
 			const newTable = Math.max(...tableIds) + 1;
 			const targetSize = Math.ceil(active.length / requiredTables);
 			let newTableCount = 0;
-
-			// Take players from the fullest existing tables until the new table
-			// reaches its share. This keeps all tables within one player where possible.
 			while (newTableCount < targetSize) {
-				const sourceTable = [...tableIds]
-					.filter((id) => counts.get(id) > targetSize)
-					.sort((a, b) => counts.get(b) - counts.get(a))[0];
+				const sourceTable = [...tableIds].filter((id) => counts.get(id) > targetSize).sort((a, b) => counts.get(b) - counts.get(a))[0];
 				if (sourceTable === undefined) break;
-
-				const player = [...grouped.get(sourceTable)]
-					.filter((item) => !balanceSuggestions.some((move) => move.id === item.id))
-					.sort((a, b) => b.seat - a.seat)[0];
+				const player = [...grouped.get(sourceTable)].filter((item) => !balanceSuggestions.some((move) => move.id === item.id)).sort((a, b) => b.seat - a.seat)[0];
 				if (!player) break;
-
 				const seat = nextSeat(newTable, balanceSuggestions);
 				balanceSuggestions.push({ id: player.id, name: player.name, from: sourceTable, to: newTable, seat: seat ?? newTableCount + 1 });
 				counts.set(sourceTable, counts.get(sourceTable) - 1);
@@ -1201,15 +1231,10 @@
 			if (balanceSuggestions.length) balanceMessage = `Open Table ${newTable} and redistribute players across the tables?`;
 			return;
 		}
-
-		// Existing tables are valid, but a difference greater than two warrants
-		// moving enough players to bring the spread back within two.
-		const largest = Math.max(...counts.values());
-		const smallest = Math.min(...counts.values());
+		const largest = Math.max(...counts.values()), smallest = Math.min(...counts.values());
 		if (largest - smallest > 2) {
 			balanceAction = 'move';
-			const working = new Map(counts);
-			const candidates = [...active].sort((a, b) => b.seat - a.seat);
+			const working = new Map(counts), candidates = [...active].sort((a, b) => b.seat - a.seat);
 			while (Math.max(...working.values()) - Math.min(...working.values()) > 2) {
 				const from = [...tableIds].sort((a, b) => working.get(b) - working.get(a))[0];
 				const to = [...tableIds].sort((a, b) => working.get(a) - working.get(b))[0];
@@ -1615,6 +1640,7 @@
 		announcementEnabled = state.announcementEnabled ?? true;
 		maxRebuys = Math.max(0, Number(state.maxRebuys ?? 0));
 		maxTopUps = Math.max(0, Number(state.maxTopUps ?? 0));
+		maxTables = Math.max(1, Math.min(30, Number(state.maxTables ?? 10) || 10));
 		buyInAmount = state.buyInAmount ?? 5;
 		tournamentStarted = Boolean(state.tournamentStarted || state.running || players.some((player) => player.eliminated));
 		mixedGames = Boolean(state.mixedGames);
@@ -1657,7 +1683,7 @@
 		levelStartedAt = now() - (levelDurationMs - remainingMs);
 		lastSavedSnapshot = JSON.stringify(tournamentSnapshot());
 		lastSavedLevelsSnapshot = JSON.stringify(levels);
-		lastSavedSettingsSnapshot = JSON.stringify({ soundEnabled, announcementEnabled, buyInAmount, maxRebuys, maxTopUps, mixedGames, tableNames, venueName });
+		lastSavedSettingsSnapshot = JSON.stringify({ soundEnabled, announcementEnabled, buyInAmount, maxRebuys, maxTopUps, maxTables, mixedGames, tableNames, venueName });
 		lastSavedRedtoothSnapshot = JSON.stringify({ players: players.map((player) => ({ id: player.id, redtoothId: player.redtoothId, redtoothGames: player.redtoothGames, redtoothPoints: player.redtoothPoints, redtoothPendingPoints: player.redtoothPendingPoints, redtoothConfirmed: player.redtoothConfirmed })), redtoothPlayers });
 		if (running) {
 			tournamentMode = currentBlinds?.break ? 'break' : 'play';
@@ -1676,7 +1702,7 @@
 		try {
 			const snapshot = tournamentSnapshot();
 			const serialised = JSON.stringify(snapshot);
-			const settings = { soundEnabled, announcementEnabled, buyInAmount, maxRebuys, maxTopUps, mixedGames, tableNames, venueName };
+			const settings = { soundEnabled, announcementEnabled, buyInAmount, maxRebuys, maxTopUps, maxTables, mixedGames, tableNames, venueName };
 			const settingsSerialised = JSON.stringify(settings);
 			const redtoothState = {
 				players: players.map((player) => ({
@@ -2515,6 +2541,24 @@ function startCasting() {
 				</div>
 			</section>
 		{/if}
+
+		{#if balanceChoiceOptions.length}
+			<div class="modal-backdrop" role="presentation">
+				<div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="balance-choice-title">
+					<div class="settings-heading">
+						<div><span class="settings-eyebrow">TABLE BALANCING</span><h2 id="balance-choice-title">How many tables?</h2></div>
+						<button class="modal-close" type="button" aria-label="Cancel table balancing" onclick={() => (balanceChoiceOptions = [])}>×</button>
+					</div>
+					<p>Both layouts keep every table between 5 and 8 players. Choose the arrangement you prefer.</p>
+					{#each balanceChoiceOptions as option (option.tableCount)}
+						<button class="balance-layout-option" type="button" onclick={() => chooseBalanceTableCount(option)}>
+							<strong>{option.tableCount} tables</strong><span>{option.sizes} players per table</span><small>{option.moves.length} player moves</small>
+						</button>
+					{/each}
+					<button class="balance-choice-cancel" type="button" onclick={() => (balanceChoiceOptions = [])}>Cancel</button>
+				</div>
+			</div>
+		{/if}
 		{#if balanceMessage && balanceSuggestions.length}
 			<div class="table-balance-toast" role="status" aria-live="polite">
 				<div class="table-balance-toast-copy">
@@ -2556,6 +2600,10 @@ function startCasting() {
 				<div class="settings-option settings-number-option">
 					<div><strong>Maximum top-ups</strong><span>Maximum top-ups allowed per player. Set to 0 to hide top-ups.</span></div>
 					<input class="settings-number" type="number" min="0" step="1" aria-label="Maximum top-ups per player" bind:value={maxTopUps} />
+				</div>
+				<div class="settings-option settings-number-option">
+					<div><strong>Maximum tables</strong><span>Maximum number of physical tables this venue can use.</span></div>
+					<input class="settings-number" type="number" min="1" max="30" step="1" aria-label="Maximum tables at this venue" bind:value={maxTables} onblur={() => { maxTables = Math.max(1, Math.min(30, Math.floor(Number(maxTables) || 1))); schedulePlayerSave(); }} />
 				</div>
 
 				<div class="settings-option">
