@@ -1128,7 +1128,8 @@
 		balanceChoiceOptions = [];
 		if (!option.moves.length) { balanceMessage = ''; balanceSuggestions = []; return; }
 		balanceSuggestions = option.moves;
-		balanceAction = 'move';
+		const currentTableCount = new Set(players.filter((player) => !player.eliminated && Number(player.table) > 0).map((player) => Number(player.table))).size;
+		balanceAction = option.tableCount < currentTableCount ? 'merge' : option.tableCount > currentTableCount ? 'split' : 'move';
 		balanceMessage = `Use ${option.tableCount} tables (${option.sizes})? Move ${option.moves.length} player(s) to achieve this layout.`;
 		balanceChoiceOptions = [];
 	}
@@ -1147,7 +1148,7 @@
 		const tableIds = [...grouped.keys()].sort((a, b) => a - b);
 		const counts = new Map(tableIds.map((id) => [id, grouped.get(id).length]));
 		const playerCount = active.length;
-		const candidateCounts = [tableIds.length, tableIds.length + 1].filter((count) =>
+		const candidateCounts = [tableIds.length > maxTables ? maxTables : tableIds.length, tableIds.length + 1].filter((count) =>
 			count >= 1 && count <= maxTables &&
 			Math.floor(playerCount / count) >= 5 &&
 			Math.ceil(playerCount / count) <= 8
