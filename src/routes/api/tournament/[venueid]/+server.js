@@ -265,6 +265,7 @@ export async function GET({ params, url }) {
 					buyInAmount: 5,
 					maxRebuys: 0,
 					maxTopUps: 0,
+					maxTables: 10,
 					mixedGames: false,
 					redtoothPlayers: [],
 					eliminationEvent: null,
@@ -363,6 +364,7 @@ export async function PUT({ params, request }) {
 			buyInAmount: existing ? Math.max(0, Number(existing.buyInAmount) || 0) : 5,
 			maxRebuys: existing ? Math.max(0, Number(existing.maxRebuys) || 0) : 0,
 			maxTopUps: existing ? Math.max(0, Number(existing.maxTopUps) || 0) : 0,
+			maxTables: Math.max(1, Math.min(30, Number(existing?.maxTables ?? v.maxTables ?? 10) || 10)),
 			mixedGames: existing ? Boolean(existing.mixedGames) : false,
 			redtoothPlayers: Array.isArray(existing?.redtoothPlayers) ? existing.redtoothPlayers : (Array.isArray(v.redtoothPlayers) ? v.redtoothPlayers : []),
 			eliminationEvent:
@@ -747,12 +749,14 @@ export async function POST({ params, request }) {
 				const buyInAmount = Number(settings.buyInAmount);
 				const maxRebuys = Number(settings.maxRebuys);
 				const maxTopUps = Number(settings.maxTopUps);
-				if (!Number.isFinite(buyInAmount) || buyInAmount < 0 || buyInAmount > 100000 || !Number.isInteger(maxRebuys) || maxRebuys < 0 || maxRebuys > 1000 || !Number.isInteger(maxTopUps) || maxTopUps < 0 || maxTopUps > 1000) return json({ error: 'Invalid tournament settings.' }, { status: 400 });
+				const maxTables = Number(settings.maxTables ?? s.maxTables ?? 10);
+				if (!Number.isFinite(buyInAmount) || buyInAmount < 0 || buyInAmount > 100000 || !Number.isInteger(maxRebuys) || maxRebuys < 0 || maxRebuys > 1000 || !Number.isInteger(maxTopUps) || maxTopUps < 0 || maxTopUps > 1000 || !Number.isInteger(maxTables) || maxTables < 1 || maxTables > 30) return json({ error: 'Invalid tournament settings.' }, { status: 400 });
 				s.soundEnabled = settings.soundEnabled;
 				s.announcementEnabled = settings.announcementEnabled;
 				s.buyInAmount = buyInAmount;
 				s.maxRebuys = maxRebuys;
 				s.maxTopUps = maxTopUps;
+				s.maxTables = maxTables;
 				s.mixedGames = settings.mixedGames;
 				if (settings.tableNames && typeof settings.tableNames === 'object' && !Array.isArray(settings.tableNames)) {
 					s.tableNames = Object.fromEntries(Object.entries(settings.tableNames).slice(0, 30).map(([key, value]) => [String(Number(key)), String(value ?? '').trim().slice(0, 32)]).filter(([key, value]) => Number(key) > 0 && value));
@@ -760,7 +764,7 @@ export async function POST({ params, request }) {
 				if (typeof settings.venueName === 'string') s.venueName = settings.venueName.trim().slice(0, 160);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
-				return json({ ok: true, settings: { soundEnabled: s.soundEnabled, announcementEnabled: s.announcementEnabled, buyInAmount: s.buyInAmount, maxRebuys: s.maxRebuys, maxTopUps: s.maxTopUps, mixedGames: s.mixedGames, tableNames: s.tableNames ?? {}, venueName: s.venueName ?? '' }, updatedAt: s.updatedAt });
+				return json({ ok: true, settings: { soundEnabled: s.soundEnabled, announcementEnabled: s.announcementEnabled, buyInAmount: s.buyInAmount, maxRebuys: s.maxRebuys, maxTopUps: s.maxTopUps, maxTables: s.maxTables, mixedGames: s.mixedGames, tableNames: s.tableNames ?? {}, venueName: s.venueName ?? '' }, updatedAt: s.updatedAt });
 			}
 			if (action === 'saveRedtoothState') {
 				if (!s || !Array.isArray(s.players)) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
