@@ -2619,8 +2619,9 @@ function startCasting() {
 			</div>
 		</div>
 	{/if}
-{/if}
+	{/if}
 </div>
+{/if}
 
 <style>
 	.install-gate-loading { min-height:100dvh; display:grid; place-items:center; padding:24px; background:#101214; color:#aeb5bb; }
