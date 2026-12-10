@@ -15,8 +15,8 @@ function readCookie(headers, name) {
     ? headers.getSetCookie()
     : [headers.get('set-cookie') || ''];
   for (const value of values) {
-    const match = String(value).match(new RegExp('(?:^|,\\s*)' + name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&') + '=([^;]+)', 'i'));
-    if (match) return name + '=' + match[1];
+    const pair = String(value).split(';', 1)[0].trim();
+    if (pair.toLowerCase().startsWith(name.toLowerCase() + '=')) return pair;
   }
   return '';
 }
