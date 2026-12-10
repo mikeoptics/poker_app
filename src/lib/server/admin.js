@@ -1,11 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { ADMIN_PASSWORD } from '$app/env/private';
+import { env } from '$env/dynamic/private';
 
 const COOKIE_NAME = 'stacks_admin';
 const SESSION_MAX_AGE = 60 * 60 * 12;
 
 function configuredPassword() {
-	return ADMIN_PASSWORD ?? '';
+	return env.ADMIN_PASSWORD ?? '';
 }
 
 function sessionToken() {
