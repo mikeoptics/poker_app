@@ -1864,6 +1864,7 @@ function startCasting() {
 		const resetResult = await resetResponse.json();
 		if (!resetResponse.ok) throw new Error(resetResult.error || 'Unable to reset tournament state.');
 		players = [];
+		redtoothWeek = null;
 		tournamentStarted = false;
 		nextPlayerId = 1;
 		newPlayerName = '';
