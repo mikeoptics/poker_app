@@ -195,6 +195,7 @@
 			{#if submitError}<p class="error" role="alert">{submitError}</p>{/if}
 			{#if submitStatus}<p class="success" role="status">{submitStatus}</p>{/if}
 			{#if shareStatus}<p class="muted" role="status">{shareStatus}</p>{/if}
+			<button class="text-button" onclick={onClose}>Close results</button>
 			<div class="actions">
 				<button class="primary" onclick={submitResults} disabled={submitting || Boolean(selected?.submittedAt) || Boolean(submitStatus)}>{submitting ? 'Submitting…' : submitStatus ? 'Submitted to Redtooth' : 'Submit to Redtooth'}</button>
 				<button class="secondary" onclick={shareResults} disabled={sharing}>{sharing ? 'Generating image…' : 'Generate WhatsApp image'}</button>
