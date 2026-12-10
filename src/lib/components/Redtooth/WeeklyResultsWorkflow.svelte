@@ -14,10 +14,10 @@
 	let weeks = $state([]);
 	let loadingWeeks = $state(true);
 	let weeksError = $state('');
-	let selected = $state(selectedWeek);
+	let selected = $state();
 	let submitting = $state(false);
 	let submitError = $state('');
-	let submitStatus = $state(selectedWeek?.submittedAt ? 'Results were already submitted to Redtooth.' : '');
+	let submitStatus = $state('');
 	let sharing = $state(false);
 	let shareStatus = $state('');
 
@@ -35,11 +35,14 @@
 
 	onMount(async () => {
 		try {
+			if (selectedWeek) {
+				selected = selectedWeek;
+				if (selectedWeek.submittedAt) submitStatus = 'Results were already submitted to Redtooth.';
+			}
 			const response = await fetch('/api/redtooth?mode=weeks');
 			const data = await response.json();
 			if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to load Redtooth weeks.');
 			weeks = data.weeks ?? [];
-			if (selectedWeek) selected = selectedWeek;
 		} catch (error) {
 			weeksError = error instanceof Error ? error.message : 'Unable to load Redtooth weeks.';
 		} finally {
@@ -154,7 +157,7 @@
 	}
 </script>
 
-<section class="workflow" role="dialog" aria-modal="true" aria-labelledby="workflow-title">
+<dialog open class="workflow" aria-labelledby="workflow-title">
 	<div class="panel">
 		{#if !selected}
 			<p class="eyebrow">REDTOOTH · WEEKLY RECORD</p>
@@ -202,10 +205,10 @@
 			</div>
 		{/if}
 	</div>
-</section>
+</dialog>
 
 <style>
-	.workflow{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.78);overflow:auto}
+	.workflow{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:16px;border:0;background:rgba(0,0,0,.78);color:inherit;overflow:auto}
 	.panel{width:min(720px,100%);max-height:min(92dvh,900px);overflow:auto;padding:clamp(20px,4vw,36px);border:1px solid #394149;border-radius:16px;background:#181d21;color:#f2f4f2;box-shadow:0 24px 80px #0009}
 	.eyebrow{margin:0 0 9px;color:#c4a36a;font-size:11px;font-weight:800;letter-spacing:.14em}
 	h2{margin:0;font-size:clamp(24px,5vw,34px);letter-spacing:-.04em}
