@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { clearTdSession, loginTd, setTdSession } from '$lib/server/td-auth.js';
+import { clearTdSession, loginTd, setTdSession } from '#lib/server/td-auth.js';
 
 export async function POST({ request, cookies }) {
   let body;
