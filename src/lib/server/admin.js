@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { ADMIN_PASSWORD } from '$env/static/private';
+import { ADMIN_PASSWORD } from '$app/env/private';
 
 const COOKIE_NAME = 'stacks_admin';
 const SESSION_MAX_AGE = 60 * 60 * 12;
