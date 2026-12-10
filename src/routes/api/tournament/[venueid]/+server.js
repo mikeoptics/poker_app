@@ -407,8 +407,9 @@ export async function PUT({ params, request, cookies }) {
  * Apply an explicit timer command. Timer state is mutated only on the server;
  * ordinary tournament PUTs remain responsible for player/settings data.
  */
-export async function POST({ params, request }) {
+export async function POST({ params, request, cookies }) {
 	if (!valid(params.venueid)) return json({ error: 'Invalid venue ID.' }, { status: 400 });
+	if (!requireTdSession(cookies, params.venueid)) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
 	try {
 		const body = await request.json();
 		const action = String(body?.action ?? '');
