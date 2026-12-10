@@ -52,15 +52,15 @@ export function clearTdSession(cookies) {
   cookies.delete(COOKIE_NAME, { path: '/' });
 }
 
-export async function loginTd(username, password, fetchImpl = globalThis.fetch) {
+export async function loginTd(username, password) {
   if (!username || !password) return { ok: false, error: 'Enter your Redtooth username and password.' };
   const options = { redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0' } };
-  const loginPage = await fetchImpl(REDTOOTH_LOGIN_URL, options);
+  const loginPage = await fetch(REDTOOTH_LOGIN_URL, options);
   if (!loginPage.ok) throw new Error('Could not start a Redtooth login session.');
   let cookie = readCookie(loginPage.headers, 'PHPSESSID');
   if (!cookie) throw new Error('Redtooth did not issue a session cookie.');
 
-  const response = await fetchImpl(REDTOOTH_LOGIN_URL, {
+  const response = await fetch(REDTOOTH_LOGIN_URL, {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15000),
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -76,7 +76,7 @@ export async function loginTd(username, password, fetchImpl = globalThis.fetch) 
   const rotatedCookie = readCookie(response.headers, 'PHPSESSID');
   if (rotatedCookie) cookie = rotatedCookie;
 
-  const home = await fetchImpl(new URL(location, REDTOOTH_LOGIN_URL), {
+  const home = await fetch(new URL(location, REDTOOTH_LOGIN_URL), {
     signal: AbortSignal.timeout(15000),
     headers: { 'User-Agent': 'Mozilla/5.0', Cookie: cookie, Referer: REDTOOTH_LOGIN_URL }
   });
