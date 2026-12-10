@@ -302,15 +302,15 @@ async function redtoothDirectorRequest(url, cookie, body) {
 
 function parseDirectorWeeks(html) {
 	const weeks = [];
-	for (const row of html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)) {
+	for (const row of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
 		const rowHtml = row[1] ?? '';
-		const cells = [...rowHtml.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map((cell) => cleanText(cell[1]));
-		if (cells.length < 2 || !/^\\d+$/.test(cells[0])) continue;
-		const link = rowHtml.match(/href=["'][^"']*editscores\\/(\\d+)/i);
+		const cells = [...rowHtml.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((cell) => cleanText(cell[1]));
+		if (cells.length < 2 || !/^\d+$/.test(cells[0])) continue;
+		const link = rowHtml.match(/href=["'][^"']*editscores\/(\d+)/i);
 		const gameId = link ? Number(link[1]) : null;
-		const actionText = cleanText(rowHtml.match(/<a\\b[^>]*editscores[^>]*>([\\s\\S]*?)<\\/a>/i)?.[1] ?? '');
+		const actionText = cleanText(rowHtml.match(/<a\b[^>]*editscores[^>]*>([\s\S]*?)<\/a>/i)?.[1] ?? '');
 		const rowText = cleanText(rowHtml);
-		const explicitlySubmitted = /\\b(submitted|complete|completed|view)\\b/i.test(rowText) && !/\\b(edit)\\b/i.test(actionText);
+		const explicitlySubmitted = /\b(submitted|complete|completed|view)\b/i.test(rowText) && !/\b(edit)\b/i.test(actionText);
 		if (explicitlySubmitted || !gameId) continue;
 		weeks.push({ weekNumber: Number(cells[0]), dateLabel: cells[1], gameId, label: `Week ${cells[0]} · ${cells[1]}`, statusLabel: 'Available to record' });
 	}
@@ -327,13 +327,15 @@ async function getDirectorWeeks(session) {
 	for (const week of listedWeeks) {
 		const editResponse = await redtoothDirectorRequest(REDTOOTH_EDIT_URL + week.gameId, session.cookie);
 		const editHtml = await editResponse.text();
-		if (/loginTournamentDirector|name=["']password["']/i.test(editHtml) && !/<select\\b/i.test(editHtml)) throw new Error('Redtooth session expired while checking weekly scores.');
+		if (/loginTournamentDirector|name=["']password["']/i.test(editHtml) && !/<select\b/i.test(editHtml)) throw new Error('Redtooth session expired while checking weekly scores.');
 		let hasRecordedPositions = false;
-		for (const select of editHtml.matchAll(/<select\\b[^>]*>([\\s\\S]*?)<\\/select>/gi)) {
-			for (const option of (select[1] ?? '').matchAll(/<option\\b([^>]*)>/gi)) {
+		for (const select of editHtml.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/gi)) {
+			const selectAttributes = select[1] ?? '';
+			if (!/\d{3,}/.test(selectAttributes)) continue;
+			for (const option of (select[2] ?? '').matchAll(/<option\b([^>]*)>/gi)) {
 				const attributes = option[1] ?? '';
-				if (!/\\bselected(?:\\s*=|\\s|$)/i.test(attributes)) continue;
-				const value = Number(attributes.match(/\\bvalue=["']?(\\d+)/i)?.[1] ?? 0);
+				if (!/\bselected(?:\s*=|\s|$)/i.test(attributes)) continue;
+				const value = Number(attributes.match(/\bvalue=["']?(\d+)/i)?.[1] ?? 0);
 				if (value > 0) hasRecordedPositions = true;
 			}
 		}
@@ -358,8 +360,8 @@ async function submitDirectorResults(session, gameId, results) {
 	const editResponse = await redtoothDirectorRequest(REDTOOTH_EDIT_URL + id, session.cookie);
 	const editHtml = await editResponse.text();
 	const playerIds = new Set();
-	for (const match of editHtml.matchAll(/<select\\b[^>]*name=["'][^"']*?(\\d{3,})[^"']*["']/gi)) playerIds.add(Number(match[1]));
-	if (!playerIds.size) for (const match of editHtml.matchAll(/(?:player_id|playerid)["']?\\s*[:=]\\s*["']?(\\d{3,})/gi)) playerIds.add(Number(match[1]));
+	for (const match of editHtml.matchAll(/<select\b[^>]*name=["'][^"']*?(\d{3,})[^"']*["']/gi)) playerIds.add(Number(match[1]));
+	if (!playerIds.size) for (const match of editHtml.matchAll(/(?:player_id|playerid)["']?\s*[:=]\s*["']?(\d{3,})/gi)) playerIds.add(Number(match[1]));
 	if (!playerIds.size) throw new Error('Could not read the player list for the selected Redtooth week. No results were submitted.');
 	const data = [...playerIds].map((player_id) => ({ player_id, rank: byPlayer.get(player_id) ?? 0, skill: 0 }));
 	const updateResponse = await redtoothDirectorRequest(REDTOOTH_UPDATE_URL, session.cookie, { gameid: String(id), data: JSON.stringify(data) });
