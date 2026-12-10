@@ -2048,6 +2048,18 @@ function startCasting() {
 
 		};
 	});
+
+	async function logoutTd() {
+		try {
+			await fetch('/api/td/login', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ logout: true })
+			});
+		} finally {
+			window.location.assign('/');
+		}
+	}
 </script>
 
 <svelte:head>
@@ -2111,6 +2123,9 @@ function startCasting() {
 	{:else}
 	<header class="header">
 		<div class="header-actions" aria-label="Tournament actions">
+			<button class="sound icon-action" type="button" onclick={logoutTd} aria-label="Sign out" title="Sign out">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+			</button>
 			{#if !appInstalled}
 				<button class="install-app-button" type="button" onclick={installApp} aria-label="Install poker app">Install app</button>
 			{/if}
