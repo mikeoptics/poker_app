@@ -35,6 +35,7 @@
 	const venueId = $derived(Number(page.params.venueid));
 	let venueName = $state('Selected venue');
 	let redtoothWeek = $state(null);
+	let weeklyWorkflowDismissed = $state(false);
 	let tournamentLoaded = $state(false);
 	let tournamentLoadError = $state('');
 	/** @type {ReturnType<typeof setInterval> | null} */
@@ -1636,6 +1637,7 @@
 		const result = await response.json();
 		if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to save the selected Redtooth week.');
 		redtoothWeek = result.redtoothWeek;
+		weeklyWorkflowDismissed = false;
 	}
 
 	async function loadTournament() {
@@ -1865,6 +1867,7 @@ function startCasting() {
 		if (!resetResponse.ok) throw new Error(resetResult.error || 'Unable to reset tournament state.');
 		players = [];
 		redtoothWeek = null;
+		weeklyWorkflowDismissed = false;
 		tournamentStarted = false;
 		nextPlayerId = 1;
 		newPlayerName = '';
@@ -2119,7 +2122,7 @@ function startCasting() {
 	</main>
 {:else}
 <div class="app" class:mode-play={running && !currentBlinds?.break} class:mode-break={running && currentBlinds?.break} class:mode-paused={!running}>
-	{#if tournamentLoaded && (!redtoothWeek || (activePlayerCount === 0 && players.length > 0))}
+	{#if tournamentLoaded && !weeklyWorkflowDismissed && (!redtoothWeek || (activePlayerCount === 0 && players.length > 0))}
 		<WeeklyResultsWorkflow
 			{venueId}
 			{venueName}
@@ -2127,6 +2130,7 @@ function startCasting() {
 			{payouts}
 			selectedWeek={redtoothWeek}
 			onSelectWeek={selectRedtoothWeek}
+			onClose={() => (weeklyWorkflowDismissed = true)}
 		/>
 	{/if}
 	{#if !tournamentLoaded}
