@@ -283,6 +283,75 @@ async function getLeagueTable(venueId) {
 	};
 }
 
+
+const REDTOOTH_WEEKS_URL = 'https://www.redtoothpoker.com/venue_admin/GetYearSeasonWeeksTable';
+const REDTOOTH_EDIT_URL = 'https://www.redtoothpoker.com/venue_admin/editscores/';
+const REDTOOTH_UPDATE_URL = 'https://www.redtoothpoker.com/venue_admin/UpdateScores';
+
+async function redtoothDirectorRequest(url, cookie, body) {
+	const response = await fetch(url, {
+		method: body ? 'POST' : 'GET',
+		headers: { 'User-Agent': 'Mozilla/5.0', Cookie: cookie, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', Referer: 'https://www.redtoothpoker.com/venue_admin/home' } : {}) },
+		...(body ? { body: new URLSearchParams(body) } : {}),
+		redirect: 'follow', signal: AbortSignal.timeout(20000)
+	});
+	if (!response.ok) throw new Error(`Redtooth returned HTTP ${response.status}.`);
+	return response;
+}
+
+function parseDirectorWeeks(html) {
+	const weeks = [];
+	for (const row of html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)) {
+		const rowHtml = row[1] ?? '';
+		const cells = [...rowHtml.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map((cell) => cleanText(cell[1]));
+		if (cells.length < 2 || !/^\\d+$/.test(cells[0])) continue;
+		const link = rowHtml.match(/href=["'][^"']*editscores\\/(\\d+)/i);
+		const gameId = link ? Number(link[1]) : null;
+		const actionText = cleanText(rowHtml.match(/<a\\b[^>]*editscores[^>]*>([\\s\\S]*?)<\\/a>/i)?.[1] ?? '');
+		const rowText = cleanText(rowHtml);
+		const explicitlySubmitted = /\\b(submitted|complete|completed|view)\\b/i.test(rowText) && !/\\b(edit)\\b/i.test(actionText);
+		if (explicitlySubmitted || !gameId) continue;
+		weeks.push({ weekNumber: Number(cells[0]), dateLabel: cells[1], gameId, label: `Week ${cells[0]} · ${cells[1]}`, statusLabel: 'Available to record' });
+	}
+	return weeks.sort((a, b) => a.weekNumber - b.weekNumber);
+}
+
+async function getDirectorWeeks(session) {
+	const current = getRedtoothSeason();
+	const response = await redtoothDirectorRequest(REDTOOTH_WEEKS_URL, session.cookie, { season: String(current.season), yearid: String(current.yearId), dataType: 'html' });
+	const html = await response.text();
+	if (/Sorry Season Is No Longer Available/i.test(html)) throw new Error('The current Redtooth season is no longer available.');
+	return { season: current.season, yearId: current.yearId, weeks: parseDirectorWeeks(html) };
+}
+
+async function submitDirectorResults(session, gameId, results) {
+	const id = Number(gameId);
+	if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Invalid Redtooth week.');
+	if (!Array.isArray(results) || results.length === 0) throw new Error('There are no tournament results to submit.');
+	const byPlayer = new Map();
+	const positions = new Set();
+	for (const item of results) {
+		const playerId = Number(item?.redtoothId), position = Number(item?.position);
+		if (!Number.isSafeInteger(playerId) || playerId <= 0 || !Number.isInteger(position) || position < 1 || position > 100) continue;
+		if (positions.has(position)) throw new Error('Two players cannot have the same finishing position.');
+		positions.add(position); byPlayer.set(playerId, position);
+	}
+	if (!byPlayer.size) throw new Error('No Redtooth-linked players are available to submit.');
+	const editResponse = await redtoothDirectorRequest(REDTOOTH_EDIT_URL + id, session.cookie);
+	const editHtml = await editResponse.text();
+	const playerIds = new Set();
+	for (const match of editHtml.matchAll(/<select\\b[^>]*name=["'][^"']*?(\\d{3,})[^"']*["']/gi)) playerIds.add(Number(match[1]));
+	if (!playerIds.size) for (const match of editHtml.matchAll(/(?:player_id|playerid)["']?\\s*[:=]\\s*["']?(\\d{3,})/gi)) playerIds.add(Number(match[1]));
+	if (!playerIds.size) throw new Error('Could not read the player list for the selected Redtooth week. No results were submitted.');
+	const data = [...playerIds].map((player_id) => ({ player_id, rank: byPlayer.get(player_id) ?? 0, skill: 0 }));
+	const updateResponse = await redtoothDirectorRequest(REDTOOTH_UPDATE_URL, session.cookie, { gameid: String(id), data: JSON.stringify(data) });
+	const responseText = await updateResponse.text();
+	let result = null; try { result = JSON.parse(responseText); } catch {}
+	if (result && (result.ok === false || result.success === false || result.error)) throw new Error(String(result.error || result.message || 'Redtooth rejected the results.'));
+	if (/error|invalid|duplicate rank|failed/i.test(cleanText(responseText)) && !/success|updated|saved/i.test(cleanText(responseText))) throw new Error(cleanText(responseText).slice(0, 240) || 'Redtooth rejected the results.');
+	return { submitted: data.length, response: result };
+}
+
 export async function GET({ url, cookies }) {
 	try {
 		const mode = url.searchParams.get('mode') ?? 'league';
@@ -311,6 +380,10 @@ export async function GET({ url, cookies }) {
 
 		const session = getTdSession(cookies);
 		if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
+		if (mode === 'weeks') {
+			const result = await getDirectorWeeks(session);
+			return json({ ok: true, ...result });
+		}
 		const requestedVenueId = String(session.venueId);
 
 		if (!/^\d+$/.test(requestedVenueId)) {
@@ -339,5 +412,20 @@ export async function GET({ url, cookies }) {
 			},
 			{ status: 502 }
 		);
+	}
+}
+
+
+export async function POST({ request, cookies }) {
+	const session = getTdSession(cookies);
+	if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
+	try {
+		const body = await request.json();
+		if (body?.mode !== 'submit') return json({ ok: false, error: 'Unsupported Redtooth action.' }, { status: 400 });
+		const result = await submitDirectorResults(session, body.gameId, body.results);
+		return json({ ok: true, ...result });
+	} catch (error) {
+		console.error('Redtooth result submission failed:', error);
+		return json({ ok: false, error: error instanceof Error ? error.message : 'Unable to submit Redtooth results.' }, { status: 502 });
 	}
 }
