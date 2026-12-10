@@ -4,6 +4,7 @@
 	import { ClockArrowUp, Settings } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import Tables from '#lib/components/Tables/Tables.svelte';
+	import WeeklyResultsWorkflow from '#lib/components/Redtooth/WeeklyResultsWorkflow.svelte';
 	import {
 		pointsForPlace,
 		searchRedtoothPlayers,
@@ -33,6 +34,7 @@
 
 	const venueId = $derived(Number(page.params.venueid));
 	let venueName = $state('Selected venue');
+	let redtoothWeek = $state(null);
 	let tournamentLoaded = $state(false);
 	let tournamentLoadError = $state('');
 	/** @type {ReturnType<typeof setInterval> | null} */
@@ -1624,12 +1626,25 @@
 	}
 
 
+
+	async function selectRedtoothWeek(week) {
+		const response = await fetch(`/api/tournament/${venueId}`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ action: 'selectRedtoothWeek', week })
+		});
+		const result = await response.json();
+		if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to save the selected Redtooth week.');
+		redtoothWeek = result.redtoothWeek;
+	}
+
 	async function loadTournament() {
 		const response = await fetch(`/api/tournament/${venueId}`);
 		if (!response.ok) throw new Error('Unable to load this venue tournament.');
 		const { state } = await response.json();
 		const responseReceivedAt = Date.now();
 		if (!state) throw new Error('The server returned no tournament data.');
+		redtoothWeek = state.redtoothWeek ?? null;
 		if (Number.isFinite(Number(state.serverNow))) serverClockOffsetMs = Number(state.serverNow) - responseReceivedAt;
 		levelEndsAt = state.running ? Number(state.levelEndsAt) || 0 : 0;
 		if (Array.isArray(state.levels) && state.levels.length) levels = state.levels;
@@ -2103,6 +2118,16 @@ function startCasting() {
 	</main>
 {:else}
 <div class="app" class:mode-play={running && !currentBlinds?.break} class:mode-break={running && currentBlinds?.break} class:mode-paused={!running}>
+	{#if tournamentLoaded && (!redtoothWeek || (activePlayerCount === 0 && players.length > 0))}
+		<WeeklyResultsWorkflow
+			{venueId}
+			{venueName}
+			players={eliminatedPlayersByPosition}
+			{payouts}
+			selectedWeek={redtoothWeek}
+			onSelectWeek={selectRedtoothWeek}
+		/>
+	{/if}
 	{#if !tournamentLoaded}
 		<div class="tournament-loading" role="status" aria-live="polite">
 			<div class="loading-spinner" aria-hidden="true"></div>
