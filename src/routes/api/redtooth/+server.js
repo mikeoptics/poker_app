@@ -292,7 +292,7 @@ const REDTOOTH_UPDATE_URL = 'https://www.redtoothpoker.com/venue_admin/UpdateSco
 async function redtoothDirectorRequest(url, cookie, body) {
 	const response = await fetch(url, {
 		method: body ? 'POST' : 'GET',
-		headers: { 'User-Agent': 'Mozilla/5.0', Cookie: cookie, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', Referer: 'https://www.redtoothpoker.com/venue_admin/home' } : {}) },
+		headers: { 'User-Agent': 'Mozilla/5.0', Cookie: cookie, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', Origin: 'https://www.redtoothpoker.com', Referer: 'https://www.redtoothpoker.com/venue_admin/home', 'X-Requested-With': 'XMLHttpRequest' } : {}) },
 		...(body ? { body: new URLSearchParams(body) } : {}),
 		redirect: 'follow', signal: AbortSignal.timeout(20000)
 	});
@@ -445,7 +445,9 @@ export async function POST({ request, cookies }) {
 		const body = await request.json();
 		if (body?.mode !== 'submit') return json({ ok: false, error: 'Unsupported Redtooth action.' }, { status: 400 });
 		const venueState = readVenue(session.venueId);
-		if (venueState?.redtoothWeek?.submittedAt && Number(venueState.redtoothWeek.gameId) === Number(body.gameId))
+		if (!venueState?.redtoothWeek || Number(venueState.redtoothWeek.gameId) !== Number(body.gameId))
+			return json({ ok: false, error: 'Select the Redtooth week assigned to this tournament before submitting.' }, { status: 409 });
+		if (venueState.redtoothWeek.submittedAt)
 			return json({ ok: false, error: 'These results have already been submitted to Redtooth.' }, { status: 409 });
 		const result = await submitDirectorResults(session, body.gameId, body.results);
 		if (venueState?.redtoothWeek && Number(venueState.redtoothWeek.gameId) === Number(body.gameId)) {
