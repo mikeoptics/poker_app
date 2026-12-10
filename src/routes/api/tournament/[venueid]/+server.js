@@ -1,4 +1,5 @@
 import { json } from '@sveltejs/kit';
+import { requireTdSession } from '$lib/server/td-auth.js';
 import { readVenue, writeVenue } from '#lib/server/database.js';
 import { startPushScheduler } from '#lib/server/push-notifications.js';
 import { publishTournamentUpdate } from '#lib/server/tournament-events.js';
@@ -231,8 +232,9 @@ function publicState(s) {
 		standings
 	};
 }
-export async function GET({ params, url }) {
+export async function GET({ params, url, cookies }) {
 	if (!valid(params.venueid)) return json({ error: 'Invalid venue ID.' }, { status: 400 });
+	if (url.searchParams.get('public') !== '1' && !requireTdSession(cookies, params.venueid)) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
 	try {
 		return await withVenueWriteLock(params.venueid, async () => {
 			let s = await read(params.venueid);
@@ -324,8 +326,9 @@ export async function GET({ params, url }) {
 		return json({ ok: false, error: 'Unable to load tournament data.' }, { status: 500 });
 	}
 }
-export async function PUT({ params, request }) {
+export async function PUT({ params, request, cookies }) {
 	if (!valid(params.venueid)) return json({ error: 'Invalid venue ID.' }, { status: 400 });
+	if (!requireTdSession(cookies, params.venueid)) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
 	try {
 		const v = await request.json();
 		if (!v || typeof v !== 'object' || !Array.isArray(v.players))
