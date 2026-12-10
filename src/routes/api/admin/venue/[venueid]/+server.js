@@ -69,7 +69,7 @@ export async function GET({ params, cookies }) {
 			venue: getAdminVenueById(params.venueid) ?? { venueId: Number(params.venueid), venueName: `Venue ${params.venueid}`, eventDay: 'Not listed' },
 			season: currentSeason, previousSeason, currentWeek: week,
 			averageWeeklyPlayers: Number((totalPlayerWeeks / week).toFixed(1)),
-			totalPlayerWeeks, newPlayers, inactivePlayers, topByAverage, players,
+			totalPlayerWeeks, newPlayers, inactivePlayers, topByAverage, players, previousPlayers,
 			fetchedAt: new Date().toISOString()
 		});
 	} catch (error) {
