@@ -371,6 +371,7 @@ export async function PUT({ params, request, cookies }) {
 			maxTables: Math.max(1, Math.min(30, Number(existing?.maxTables ?? v.maxTables ?? 10) || 10)),
 			mixedGames: existing ? Boolean(existing.mixedGames) : false,
 			redtoothPlayers: Array.isArray(existing?.redtoothPlayers) ? existing.redtoothPlayers : (Array.isArray(v.redtoothPlayers) ? v.redtoothPlayers : []),
+			redtoothWeek: existing?.redtoothWeek ?? null,
 			eliminationEvent:
 				existing?.eliminationEvent && typeof existing.eliminationEvent.id === 'string' &&
 				typeof existing.eliminationEvent.playerName === 'string' &&
