@@ -321,7 +321,24 @@ async function getDirectorWeeks(session) {
 	const response = await redtoothDirectorRequest(REDTOOTH_WEEKS_URL, session.cookie, { season: String(current.season), yearid: String(current.yearId), dataType: 'html' });
 	const html = await response.text();
 	if (/Sorry Season Is No Longer Available/i.test(html)) throw new Error('The current Redtooth season is no longer available.');
-	return { season: current.season, yearId: current.yearId, weeks: parseDirectorWeeks(html) };
+	const listedWeeks = parseDirectorWeeks(html);
+	const weeks = [];
+	for (const week of listedWeeks) {
+		const editResponse = await redtoothDirectorRequest(REDTOOTH_EDIT_URL + week.gameId, session.cookie);
+		const editHtml = await editResponse.text();
+		if (/loginTournamentDirector|name=["']password["']/i.test(editHtml) && !/<select\\b/i.test(editHtml)) throw new Error('Redtooth session expired while checking weekly scores.');
+		let hasRecordedPositions = false;
+		for (const select of editHtml.matchAll(/<select\\b[^>]*>([\\s\\S]*?)<\\/select>/gi)) {
+			for (const option of (select[1] ?? '').matchAll(/<option\\b([^>]*)>/gi)) {
+				const attributes = option[1] ?? '';
+				if (!/\\bselected(?:\\s*=|\\s|$)/i.test(attributes)) continue;
+				const value = Number(attributes.match(/\\bvalue=["']?(\\d+)/i)?.[1] ?? 0);
+				if (value > 0) hasRecordedPositions = true;
+			}
+		}
+		if (!hasRecordedPositions) weeks.push(week);
+	}
+	return { season: current.season, yearId: current.yearId, weeks };
 }
 
 async function submitDirectorResults(session, gameId, results) {
