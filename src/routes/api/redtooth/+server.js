@@ -368,6 +368,7 @@ async function submitDirectorResults(session, gameId, results) {
 	const data = [...playerIds].map((player_id) => ({ player_id, rank: byPlayer.get(player_id) ?? 0, skill: 0 }));
 	const updateResponse = await redtoothDirectorRequest(REDTOOTH_UPDATE_URL, session.cookie, { gameid: String(id), data: JSON.stringify(data) });
 	const responseText = await updateResponse.text();
+	if (/loginTournamentDirector/i.test(updateResponse.url) || /<input[^>]+type=["']password["']/i.test(responseText)) throw new Error('Redtooth session expired. The results were not submitted.');
 	let result = null; try { result = JSON.parse(responseText); } catch {}
 	if (result && (result.ok === false || result.success === false || result.error)) throw new Error(String(result.error || result.message || 'Redtooth rejected the results.'));
 	if (/error|invalid|duplicate rank|failed/i.test(cleanText(responseText)) && !/success|updated|saved/i.test(cleanText(responseText))) throw new Error(cleanText(responseText).slice(0, 240) || 'Redtooth rejected the results.');
