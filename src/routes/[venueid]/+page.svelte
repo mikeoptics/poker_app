@@ -2082,7 +2082,7 @@ function startCasting() {
 </script>
 
 <svelte:head>
-	<title>Poker - {venueName}</title>
+	<title>{[venueName, redtoothWeek?.label].filter((part) => typeof part === 'string' && part.trim()).join(' - ') || `Poker - ${venueName}`}</title>
 	<meta name="description" content="Mixed poker tournament timer, table manager and payouts" />
 	<meta name="theme-color" content="#101214" />
 	<link rel="manifest" href={`/${venueId}/manifest.webmanifest?name=${encodeURIComponent(venueName)}`} />
