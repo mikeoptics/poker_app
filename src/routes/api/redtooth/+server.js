@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { getTdSession } from '#lib/server/td-auth.js';
+import { readVenue, writeVenue } from '#lib/server/database.js';
 
 const REDTOOTH_VENUE_SEARCH_URL = 'https://www.redtoothpoker.com/venues/find_ajax/';
 
@@ -439,8 +440,15 @@ export async function POST({ request, cookies }) {
 	try {
 		const body = await request.json();
 		if (body?.mode !== 'submit') return json({ ok: false, error: 'Unsupported Redtooth action.' }, { status: 400 });
+		const venueState = readVenue(session.venueId);
+		if (venueState?.redtoothWeek?.submittedAt && Number(venueState.redtoothWeek.gameId) === Number(body.gameId))
+			return json({ ok: false, error: 'These results have already been submitted to Redtooth.' }, { status: 409 });
 		const result = await submitDirectorResults(session, body.gameId, body.results);
-		return json({ ok: true, ...result });
+		if (venueState?.redtoothWeek && Number(venueState.redtoothWeek.gameId) === Number(body.gameId)) {
+			venueState.redtoothWeek.submittedAt = Date.now();
+			writeVenue(session.venueId, venueState);
+		}
+		return json({ ok: true, ...result, submittedAt: venueState?.redtoothWeek?.submittedAt ?? Date.now() });
 	} catch (error) {
 		console.error('Redtooth result submission failed:', error);
 		return json({ ok: false, error: error instanceof Error ? error.message : 'Unable to submit Redtooth results.' }, { status: 502 });
