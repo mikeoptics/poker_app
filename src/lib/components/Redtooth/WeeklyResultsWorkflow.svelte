@@ -17,7 +17,7 @@
 	let selected = $state(selectedWeek);
 	let submitting = $state(false);
 	let submitError = $state('');
-	let submitStatus = $state('');
+	let submitStatus = $state(selectedWeek?.submittedAt ? 'Results were already submitted to Redtooth.' : '');
 	let sharing = $state(false);
 	let shareStatus = $state('');
 
@@ -48,8 +48,13 @@
 	});
 
 	async function chooseWeek(week) {
-		selected = week;
-		await onSelectWeek(week);
+		submitError = '';
+		try {
+			await onSelectWeek(week);
+			selected = week;
+		} catch (error) {
+			submitError = error instanceof Error ? error.message : 'Unable to select this week.';
+		}
 	}
 
 	async function submitResults() {
@@ -191,10 +196,9 @@
 			{#if submitStatus}<p class="success" role="status">{submitStatus}</p>{/if}
 			{#if shareStatus}<p class="muted" role="status">{shareStatus}</p>{/if}
 			<div class="actions">
-				<button class="primary" onclick={submitResults} disabled={submitting || submitStatus}>{submitting ? 'Submitting…' : submitStatus ? 'Submitted to Redtooth' : 'Submit to Redtooth'}</button>
+				<button class="primary" onclick={submitResults} disabled={submitting || Boolean(selected?.submittedAt) || Boolean(submitStatus)}>{submitting ? 'Submitting…' : submitStatus ? 'Submitted to Redtooth' : 'Submit to Redtooth'}</button>
 				<button class="secondary" onclick={shareResults} disabled={sharing}>{sharing ? 'Generating image…' : 'Generate WhatsApp image'}</button>
 			</div>
-			<button class="text-button" onclick={onClose}>Close results</button>
 		{/if}
 	</div>
 </section>
