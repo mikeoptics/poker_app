@@ -270,6 +270,7 @@ export async function GET({ params, url, cookies }) {
 					maxTables: 10,
 					mixedGames: false,
 					redtoothPlayers: [],
+					redtoothWeek: null,
 					eliminationEvent: null,
 					announcementEvent: null,
 					tableMoveEvent: null,
@@ -416,6 +417,18 @@ export async function POST({ params, request, cookies }) {
 		return await withVenueWriteLock(params.venueid, async () => {
 			const s = await read(params.venueid);
 			ensureEliminationTimestamps(s);
+			if (action === 'selectRedtoothWeek') {
+				if (!s) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
+				const week = body.week;
+				const gameId = Number(week?.gameId);
+				const weekNumber = Number(week?.weekNumber);
+				if (!Number.isSafeInteger(gameId) || gameId <= 0 || !Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 20)
+					return json({ error: 'Invalid Redtooth week selection.' }, { status: 400 });
+				s.redtoothWeek = { gameId, weekNumber, dateLabel: String(week.dateLabel ?? '').slice(0, 80), label: String(week.label ?? '').slice(0, 120) };
+				stampNonTimerUpdate(s);
+				await persist(params.venueid, s);
+				return json({ ok: true, redtoothWeek: s.redtoothWeek });
+			}
 			if (action === 'eliminatePlayer' || action === 'restorePlayer') {
 				if (!s || !Array.isArray(s.players)) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
 				const playerId = Number(body.playerId);
@@ -679,6 +692,7 @@ export async function POST({ params, request, cookies }) {
 				const now = Date.now();
 				s.players = [];
 				s.nextPlayerId = 1;
+				s.redtoothWeek = null;
 				s.currentLevel = 0;
 				s.levelDurationMs = Math.max(1, Number(s.levels[0]?.minutes) || 1) * 60000;
 				s.remainingMs = s.levelDurationMs;
