@@ -23,7 +23,7 @@ function unseal(value) {
     decipher.setAuthTag(raw.subarray(12, 28));
     const data = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]);
     const session = JSON.parse(data.toString('utf8'));
-    if (!/^\\d{1,12}$/.test(String(session.venueId)) || !session.cookie || session.exp < Date.now()) return null;
+    if (!/^\d{1,12}$/.test(String(session.venueId)) || !session.cookie || session.exp < Date.now()) return null;
     return session;
   } catch { return null; }
 }
@@ -71,9 +71,9 @@ export async function loginTd(username, password) {
   });
   if (!home.ok) throw new Error('Redtooth dashboard could not be loaded.');
   const html = await home.text();
-  const match = html.match(/GetLeagueTable\\(\\s*['"]?(\\d{1,12})['"]?\\s*,/i);
+  const match = html.match(/GetLeagueTable\(\s*['"]?(\d{1,12})['"]?\s*,/i);
   if (!match) throw new Error('The Redtooth account is authenticated, but no venue was found on its dashboard.');
   const venueId = match[1];
-  const title = html.match(/<title[^>]*>([^<]+)<\\/title>/i)?.[1]?.trim() || '';
+  const title = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() || '';
   return { ok: true, session: { venueId, venueName: title, cookie } };
 }
