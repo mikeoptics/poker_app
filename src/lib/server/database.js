@@ -21,6 +21,15 @@ database.exec(`
 		state_json TEXT NOT NULL,
 		updated_at INTEGER NOT NULL
 	);
+	CREATE TABLE IF NOT EXISTS td_sessions (
+		session_hash TEXT PRIMARY KEY,
+		venue_id TEXT NOT NULL,
+		venue_name TEXT NOT NULL,
+		redtooth_cookie TEXT NOT NULL,
+		expires_at INTEGER NOT NULL,
+		created_at INTEGER NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS idx_td_sessions_expiry ON td_sessions(expires_at);
 	CREATE TABLE IF NOT EXISTS schema_migrations (
 		migration TEXT PRIMARY KEY,
 		applied_at INTEGER NOT NULL
@@ -102,4 +111,29 @@ export function writeVenue(id, state) {
 /** @returns {string[]} */
 export function listVenueIds() {
 	return database.prepare('SELECT venue_id FROM venues ORDER BY venue_id').all().map((row) => String(row.venue_id));
+}
+
+/** Remove expired TD sessions and persist a new opaque session identifier. */
+export function createTdSession(sessionHash, session) {
+	const now = Date.now();
+	database.prepare('DELETE FROM td_sessions WHERE expires_at <= ?').run(now);
+	database.prepare(`
+		INSERT INTO td_sessions (session_hash, venue_id, venue_name, redtooth_cookie, expires_at, created_at)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT(session_hash) DO UPDATE SET venue_id=excluded.venue_id, venue_name=excluded.venue_name,
+		redtooth_cookie=excluded.redtooth_cookie, expires_at=excluded.expires_at
+	`).run(sessionHash, String(session.venueId), String(session.venueName ?? ''), String(session.cookie), now + Number(session.maxAgeMs), now);
+}
+
+/** Resolve an opaque browser session ID to its server-side Redtooth session. */
+export function readTdSession(sessionHash) {
+	const now = Date.now();
+	const row = database.prepare('SELECT venue_id, venue_name, redtooth_cookie, expires_at FROM td_sessions WHERE session_hash = ? AND expires_at > ?').get(sessionHash, now);
+	if (!row) return null;
+	return { venueId: String(row.venue_id), venueName: String(row.venue_name), cookie: String(row.redtooth_cookie), exp: Number(row.expires_at) };
+}
+
+/** Revoke a TD session immediately. */
+export function deleteTdSession(sessionHash) {
+	database.prepare('DELETE FROM td_sessions WHERE session_hash = ?').run(sessionHash);
 }
