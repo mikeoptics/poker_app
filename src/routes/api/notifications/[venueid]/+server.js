@@ -1,4 +1,5 @@
 import { json } from '@sveltejs/kit';
+import { requireTdSession } from '#lib/server/td-auth.js';
 import { VAPID_PUBLIC_KEY } from '$app/env/private';
 import { isValidPushEndpoint, isValidPushSubscription, savePushSubscription, removePushSubscription } from '#lib/server/push-notifications.js';
 
@@ -10,8 +11,9 @@ export async function GET({ params }) {
 	return json({ publicKey: VAPID_PUBLIC_KEY || '' });
 }
 
-export async function POST({ params, request }) {
+export async function POST({ params, request, cookies }) {
 	if (!valid(params.venueid)) return json({ error: 'Invalid venue ID.' }, { status: 400 });
+	if (!requireTdSession(cookies, params.venueid)) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
 	let subscription;
 	try {
 		subscription = await request.json();
@@ -28,8 +30,9 @@ export async function POST({ params, request }) {
 	}
 }
 
-export async function DELETE({ params, request }) {
+export async function DELETE({ params, request, cookies }) {
 	if (!valid(params.venueid)) return json({ error: 'Invalid venue ID.' }, { status: 400 });
+	if (!requireTdSession(cookies, params.venueid)) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
 	let body;
 	try {
 		body = await request.json();
