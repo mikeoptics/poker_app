@@ -1,11 +1,32 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { ADMIN_PASSWORD } from '$app/env/private';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const COOKIE_NAME = 'stacks_admin';
 const SESSION_MAX_AGE = 60 * 60 * 12;
 
+function localEnvPassword() {
+	try {
+		const contents = readFileSync(resolve(process.cwd(), '.env'), 'utf8');
+		const line = contents.match(/^\s*ADMIN_PASSWORD\s*=\s*(.*)\s*$/m)?.[1];
+		if (line === undefined) return '';
+
+		const value = line.trim();
+		if (
+			(value.startsWith('"') && value.endsWith('"')) ||
+			(value.startsWith("'") && value.endsWith("'"))
+		) {
+			return value.slice(1, -1).replace(/\\n/g, '\n');
+		}
+
+		return value.replace(/\s+#.*$/, '').trim();
+	} catch {
+		return '';
+	}
+}
+
 function configuredPassword() {
-	return ADMIN_PASSWORD ?? '';
+	return process.env.ADMIN_PASSWORD || localEnvPassword();
 }
 
 function sessionToken() {
