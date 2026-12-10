@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { requireTdSession } from '$lib/server/td-auth.js';
+import { requireTdSession } from '#lib/server/td-auth.js';
 import { readVenue, writeVenue } from '#lib/server/database.js';
 import { startPushScheduler } from '#lib/server/push-notifications.js';
 import { publishTournamentUpdate } from '#lib/server/tournament-events.js';
