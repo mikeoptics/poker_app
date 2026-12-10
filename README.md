@@ -62,7 +62,15 @@ npm run dev
 
 Use the Mac's LAN IP address (for example, `http://192.168.1.20:5173`) on a phone or other device on the same Wi-Fi. The Mac's firewall must allow incoming connections on port 5173.
 
-## Tournament Director sign-in\n\n- TDs sign in with their existing Redtooth Tournament Director username and password. Stacks authenticates against Redtooth and reads the venue ID from the authenticated TD dashboard.\n- The Redtooth PHP session is stored inside an encrypted, HttpOnly Stacks cookie; credentials are not retained. TD sessions expire after 12 hours or can be ended with Sign out.\n- Set `TD_SESSION_SECRET` in `.env` and in the hosted Node server environment. Generate a strong value with `openssl rand -base64 48`. Use the same secret across restarts and instances. Do not commit the secret.\n- The existing Stacks `/admin` login remains separate. The TV display and its read-only data/event endpoints remain public.\n\n## Chromecast receiver setup
+## Tournament Director sign-in
+
+- TDs sign in with their existing Redtooth Tournament Director username and password. Stacks authenticates against Redtooth and reads the venue ID from the authenticated TD dashboard.
+- The Redtooth PHP session is stored server-side in the existing SQLite database. The browser receives only a random, opaque, HttpOnly Stacks session ID; only its SHA-256 hash is stored in SQLite.
+- TD sessions expire after 12 hours or can be ended with Sign out. Redtooth passwords are not retained, and no additional TD encryption secret is required.
+
+- The existing Stacks `/admin` login remains separate. The TV display and its read-only data/event endpoints remain public.
+
+## Chromecast receiver setup
 
 1. Register a **Custom Receiver** in the Google Cast SDK Developer Console.
 2. Host `static/cast-receiver/receiver.html` at a publicly reachable HTTPS URL and use that URL as the receiver application URL.
