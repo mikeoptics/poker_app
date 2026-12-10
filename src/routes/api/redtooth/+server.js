@@ -1,10 +1,9 @@
 import { json } from '@sveltejs/kit';
+import { getTdSession } from '#lib/server/td-auth.js';
 
 const REDTOOTH_VENUE_SEARCH_URL = 'https://www.redtoothpoker.com/venues/find_ajax/';
 
 const REDTOOTH_LEAGUE_URL = 'https://www.redtoothpoker.com/league/GetVenueLeagueTable';
-
-const DEFAULT_VENUE_ID = '2555';
 
 // Redtooth seasons run for 13 weeks (91 days). Season 4, Year 20
 // starts on 19 October 2026. Calculate using the UK calendar date so
@@ -284,7 +283,7 @@ async function getLeagueTable(venueId) {
 	};
 }
 
-export async function GET({ url }) {
+export async function GET({ url, cookies }) {
 	try {
 		const mode = url.searchParams.get('mode') ?? 'league';
 
@@ -310,7 +309,9 @@ export async function GET({ url }) {
 			});
 		}
 
-		const requestedVenueId = url.searchParams.get('venueId')?.trim() || DEFAULT_VENUE_ID;
+		const session = getTdSession(cookies);
+		if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
+		const requestedVenueId = String(session.venueId);
 
 		if (!/^\d+$/.test(requestedVenueId)) {
 			return json(
