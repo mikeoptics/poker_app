@@ -305,14 +305,16 @@ function parseDirectorWeeks(html) {
 	for (const row of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
 		const rowHtml = row[1] ?? '';
 		const cells = [...rowHtml.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((cell) => cleanText(cell[1]));
-		if (cells.length < 2 || !/^\d+$/.test(cells[0])) continue;
+		if (cells.length < 2) continue;
+		const weekNumber = Number(cells[0].match(/\d+/)?.[0] ?? 0);
+		if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 20) continue;
 		const link = rowHtml.match(/href=["'][^"']*editscores\/(\d+)/i);
 		const gameId = link ? Number(link[1]) : null;
 		const actionText = cleanText(rowHtml.match(/<a\b[^>]*editscores[^>]*>([\s\S]*?)<\/a>/i)?.[1] ?? '');
 		const rowText = cleanText(rowHtml);
 		const explicitlySubmitted = /\b(submitted|complete|completed|view)\b/i.test(rowText) && !/\b(edit)\b/i.test(actionText);
 		if (explicitlySubmitted || !gameId) continue;
-		weeks.push({ weekNumber: Number(cells[0]), dateLabel: cells[1], gameId, label: `Week ${cells[0]} · ${cells[1]}`, statusLabel: 'Available to record' });
+		weeks.push({ weekNumber, dateLabel: cells[1], gameId, label: `Week ${weekNumber} · ${cells[1]}`, statusLabel: 'Available to record' });
 	}
 	return weeks.sort((a, b) => a.weekNumber - b.weekNumber);
 }
