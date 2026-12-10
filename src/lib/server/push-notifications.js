@@ -144,7 +144,7 @@ async function checkVenueStates() {
 					? `Break. ${blind.minutes} minutes.`
 					: `Next level. ${game ? speechGame + '. ' : ''}Blinds ${blind.sb} ${blind.bb}.`;
 				const payload = JSON.stringify({
-					title: isBreak ? 'Break time' : 'Blinds increased',
+					title: [state.venueName, state.redtoothWeek?.label].filter((part) => typeof part === 'string' && part.trim()).join(' - ') || (isBreak ? 'Break time' : 'Blinds increased'),
 					body,
 					tag: `blind-level-${venueId}-${level}`,
 					url: `/${venueId}`
