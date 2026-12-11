@@ -1,12 +1,42 @@
 import { json } from '@sveltejs/kit';
+import { getTdSession } from '#lib/server/td-auth.js';
+import { readVenue, writeVenue } from '#lib/server/database.js';
 
 const REDTOOTH_VENUE_SEARCH_URL = 'https://www.redtoothpoker.com/venues/find_ajax/';
 
 const REDTOOTH_LEAGUE_URL = 'https://www.redtoothpoker.com/league/GetVenueLeagueTable';
 
-const DEFAULT_VENUE_ID = '2555';
-const SEASON = '3';
-const YEAR_ID = '20';
+// Redtooth seasons run for 13 weeks (91 days). Season 4, Year 20
+// starts on 19 October 2026. Calculate using the UK calendar date so
+// the season changes on the correct local date regardless of server timezone.
+const SEASON_ANCHOR_DATE = '2026-10-19';
+const SEASON_ANCHOR_NUMBER = 4;
+const YEAR_ANCHOR_ID = 20;
+const DAYS_PER_SEASON = 91;
+
+function getRedtoothSeason(now = new Date(), seasonOffset = 0) {
+	const dateParts = new Intl.DateTimeFormat('en-GB', {
+		timeZone: 'Europe/London',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit'
+	}).formatToParts(now);
+	const dateValues = Object.fromEntries(dateParts.map((part) => [part.type, part.value]));
+	const todayUtc = Date.UTC(
+		Number(dateValues.year),
+		Number(dateValues.month) - 1,
+		Number(dateValues.day)
+	);
+	const [anchorYear, anchorMonth, anchorDay] = SEASON_ANCHOR_DATE.split('-').map(Number);
+	const anchorUtc = Date.UTC(anchorYear, anchorMonth - 1, anchorDay);
+	const elapsedSeasons = Math.floor((todayUtc - anchorUtc) / (DAYS_PER_SEASON * 24 * 60 * 60 * 1000)) + seasonOffset;
+	const cyclePosition = SEASON_ANCHOR_NUMBER - 1 + elapsedSeasons;
+
+	return {
+		season: ((cyclePosition % 4) + 4) % 4 + 1,
+		yearId: YEAR_ANCHOR_ID + Math.floor(cyclePosition / 4)
+	};
+}
 
 /**
  * @param {unknown} value
@@ -49,7 +79,7 @@ function parseLeagueTable(html) {
 
 		const name = cells[1];
 
-		const onclick = attributes.match(/onclick\s*=\s*["']\s*getGraph\s*\(\s*this\s*,\s*(\d+)\s*,/i);
+		const onclick = `${attributes} ${rowHtml}`.match(/onclick\s*=\s*["'][^"']*getGraph\s*\(\s*this\s*,\s*(\d+)/i);
 
 		const redtoothId = onclick ? Number.parseInt(onclick[1], 10) : null;
 
@@ -197,7 +227,8 @@ async function findVenues(query) {
 /**
  * @param {number|string} venueId
  */
-async function getLeagueTable(venueId) {
+/** @param {number|string} venueId @param {number} season @param {number} yearId */
+async function fetchSeasonTable(venueId, season, yearId) {
 	const response = await fetch(REDTOOTH_LEAGUE_URL, {
 		method: 'POST',
 		headers: {
@@ -206,8 +237,8 @@ async function getLeagueTable(venueId) {
 		},
 		body: new URLSearchParams({
 			venueid: String(venueId),
-			season: SEASON,
-			yearid: YEAR_ID
+			season: String(season),
+			yearid: String(yearId)
 		})
 	});
 
@@ -215,19 +246,136 @@ async function getLeagueTable(venueId) {
 		throw new Error(`Redtooth returned HTTP ${response.status}`);
 	}
 
-	const html = await response.text();
-	const players = parseLeagueTable(html);
+	return parseLeagueTable(await response.text());
+}
+
+/**
+ * Load current-season standings and a player directory that also includes
+ * players from the previous season for start-of-season autocomplete.
+ * Previous-season records are identity-only: their old points are not carried
+ * into the new season.
+ * @param {number|string} venueId
+ */
+async function getLeagueTable(venueId) {
+	const current = getRedtoothSeason();
+	const previous = getRedtoothSeason(new Date(), -1);
+	const [players, previousPlayers] = await Promise.all([
+		fetchSeasonTable(venueId, current.season, current.yearId),
+		fetchSeasonTable(venueId, previous.season, previous.yearId)
+	]);
+
+	const directoryById = new Map();
+	for (const player of previousPlayers) {
+		if (player.redtoothId === null) continue;
+		directoryById.set(player.redtoothId, { ...player, games: 0, points: 0, position: 0, qualification: null, qualificationMarker: null });
+	}
+	for (const player of players) {
+		if (player.redtoothId !== null) directoryById.set(player.redtoothId, player);
+	}
 
 	return {
 		venueId: Number(venueId),
-		season: Number(SEASON),
-		yearId: Number(YEAR_ID),
+		season: current.season,
+		yearId: current.yearId,
 		players,
+		playerDirectory: [...directoryById.values()],
+		previousSeason: previous,
 		fetchedAt: new Date().toISOString()
 	};
 }
 
-export async function GET({ url }) {
+
+const REDTOOTH_WEEKS_URL = 'https://www.redtoothpoker.com/venue_admin/GetYearSeasonWeeksTable';
+const REDTOOTH_EDIT_URL = 'https://www.redtoothpoker.com/venue_admin/editscores/';
+const REDTOOTH_UPDATE_URL = 'https://www.redtoothpoker.com/venue_admin/UpdateScores';
+
+async function redtoothDirectorRequest(url, cookie, body) {
+	const response = await fetch(url, {
+		method: body ? 'POST' : 'GET',
+		headers: { 'User-Agent': 'Mozilla/5.0', Cookie: cookie, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', Origin: 'https://www.redtoothpoker.com', Referer: 'https://www.redtoothpoker.com/venue_admin/home', 'X-Requested-With': 'XMLHttpRequest' } : {}) },
+		...(body ? { body: new URLSearchParams(body) } : {}),
+		redirect: 'follow', signal: AbortSignal.timeout(20000)
+	});
+	if (!response.ok) throw new Error(`Redtooth returned HTTP ${response.status}.`);
+	return response;
+}
+
+function parseDirectorWeeks(html) {
+	const weeks = [];
+	for (const row of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+		const rowHtml = row[1] ?? '';
+		const cells = [...rowHtml.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((cell) => cleanText(cell[1]));
+		if (cells.length < 2) continue;
+		const weekNumber = Number(cells[0].match(/\d+/)?.[0] ?? 0);
+		if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 20) continue;
+		const link = rowHtml.match(/href=["'][^"']*editscores\/(\d+)/i);
+		const gameId = link ? Number(link[1]) : null;
+		const actionText = cleanText(rowHtml.match(/<a\b[^>]*editscores[^>]*>([\s\S]*?)<\/a>/i)?.[1] ?? '');
+		const rowText = cleanText(rowHtml);
+		const explicitlySubmitted = /\b(submitted|complete|completed|view)\b/i.test(rowText) && !/\b(edit)\b/i.test(actionText);
+		if (explicitlySubmitted || !gameId) continue;
+		weeks.push({ weekNumber, dateLabel: cells[1], gameId, label: `Week ${weekNumber} · ${cells[1]}`, statusLabel: 'Available to record' });
+	}
+	return weeks.sort((a, b) => a.weekNumber - b.weekNumber);
+}
+
+async function getDirectorWeeks(session) {
+	const current = getRedtoothSeason();
+	const response = await redtoothDirectorRequest(REDTOOTH_WEEKS_URL, session.cookie, { season: String(current.season), yearid: String(current.yearId), dataType: 'html' });
+	const html = await response.text();
+	if (/Sorry Season Is No Longer Available/i.test(html)) throw new Error('The current Redtooth season is no longer available.');
+	const listedWeeks = parseDirectorWeeks(html);
+	const weeks = [];
+	for (const week of listedWeeks) {
+		const editResponse = await redtoothDirectorRequest(REDTOOTH_EDIT_URL + week.gameId, session.cookie);
+		const editHtml = await editResponse.text();
+		if (/loginTournamentDirector|name=["']password["']/i.test(editHtml) && !/<select\b/i.test(editHtml)) throw new Error('Redtooth session expired while checking weekly scores.');
+		let hasRecordedPositions = false;
+		for (const select of editHtml.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/gi)) {
+			const selectAttributes = select[1] ?? '';
+			if (!/\d{3,}/.test(selectAttributes)) continue;
+			for (const option of (select[2] ?? '').matchAll(/<option\b([^>]*)>/gi)) {
+				const attributes = option[1] ?? '';
+				if (!/\bselected(?:\s*=|\s|$)/i.test(attributes)) continue;
+				const value = Number(attributes.match(/\bvalue=["']?(\d+)/i)?.[1] ?? 0);
+				if (value > 0) hasRecordedPositions = true;
+			}
+		}
+		if (!hasRecordedPositions) weeks.push(week);
+	}
+	return { season: current.season, yearId: current.yearId, weeks };
+}
+
+async function submitDirectorResults(session, gameId, results) {
+	const id = Number(gameId);
+	if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Invalid Redtooth week.');
+	if (!Array.isArray(results) || results.length === 0) throw new Error('There are no tournament results to submit.');
+	const byPlayer = new Map();
+	const positions = new Set();
+	for (const item of results) {
+		const playerId = Number(item?.redtoothId), position = Number(item?.position);
+		if (!Number.isSafeInteger(playerId) || playerId <= 0 || !Number.isInteger(position) || position < 1 || position > 100) continue;
+		if (positions.has(position)) throw new Error('Two players cannot have the same finishing position.');
+		positions.add(position); byPlayer.set(playerId, position);
+	}
+	if (!byPlayer.size) throw new Error('No Redtooth-linked players are available to submit.');
+	const editResponse = await redtoothDirectorRequest(REDTOOTH_EDIT_URL + id, session.cookie);
+	const editHtml = await editResponse.text();
+	const playerIds = new Set();
+	for (const match of editHtml.matchAll(/<select\b[^>]*name=["'][^"']*?(\d{3,})[^"']*["']/gi)) playerIds.add(Number(match[1]));
+	if (!playerIds.size) for (const match of editHtml.matchAll(/(?:player_id|playerid)["']?\s*[:=]\s*["']?(\d{3,})/gi)) playerIds.add(Number(match[1]));
+	if (!playerIds.size) throw new Error('Could not read the player list for the selected Redtooth week. No results were submitted.');
+	const data = [...playerIds].map((player_id) => ({ player_id, rank: byPlayer.get(player_id) ?? 0, skill: 0 }));
+	const updateResponse = await redtoothDirectorRequest(REDTOOTH_UPDATE_URL, session.cookie, { gameid: String(id), data: JSON.stringify(data) });
+	const responseText = await updateResponse.text();
+	if (/loginTournamentDirector/i.test(updateResponse.url) || /<input[^>]+type=["']password["']/i.test(responseText)) throw new Error('Redtooth session expired. The results were not submitted.');
+	let result = null; try { result = JSON.parse(responseText); } catch {}
+	if (result && (result.ok === false || result.success === false || result.error)) throw new Error(String(result.error || result.message || 'Redtooth rejected the results.'));
+	if (/error|invalid|duplicate rank|failed/i.test(cleanText(responseText)) && !/success|updated|saved/i.test(cleanText(responseText))) throw new Error(cleanText(responseText).slice(0, 240) || 'Redtooth rejected the results.');
+	return { submitted: data.length, response: result };
+}
+
+export async function GET({ url, cookies }) {
 	try {
 		const mode = url.searchParams.get('mode') ?? 'league';
 
@@ -253,7 +401,13 @@ export async function GET({ url }) {
 			});
 		}
 
-		const requestedVenueId = url.searchParams.get('venueId')?.trim() || DEFAULT_VENUE_ID;
+		const session = getTdSession(cookies);
+		if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
+		if (mode === 'weeks') {
+			const result = await getDirectorWeeks(session);
+			return json({ ok: true, ...result });
+		}
+		const requestedVenueId = String(session.venueId);
 
 		if (!/^\d+$/.test(requestedVenueId)) {
 			return json(
@@ -281,5 +435,29 @@ export async function GET({ url }) {
 			},
 			{ status: 502 }
 		);
+	}
+}
+
+
+export async function POST({ request, cookies }) {
+	const session = getTdSession(cookies);
+	if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
+	try {
+		const body = await request.json();
+		if (body?.mode !== 'submit') return json({ ok: false, error: 'Unsupported Redtooth action.' }, { status: 400 });
+		const venueState = readVenue(session.venueId);
+		if (!venueState?.redtoothWeek || Number(venueState.redtoothWeek.gameId) !== Number(body.gameId))
+			return json({ ok: false, error: 'Select the Redtooth week assigned to this tournament before submitting.' }, { status: 409 });
+		if (venueState.redtoothWeek.submittedAt)
+			return json({ ok: false, error: 'These results have already been submitted to Redtooth.' }, { status: 409 });
+		const result = await submitDirectorResults(session, body.gameId, body.results);
+		if (venueState?.redtoothWeek && Number(venueState.redtoothWeek.gameId) === Number(body.gameId)) {
+			venueState.redtoothWeek.submittedAt = Date.now();
+			writeVenue(session.venueId, venueState);
+		}
+		return json({ ok: true, ...result, submittedAt: venueState?.redtoothWeek?.submittedAt ?? Date.now() });
+	} catch (error) {
+		console.error('Redtooth result submission failed:', error);
+		return json({ ok: false, error: error instanceof Error ? error.message : 'Unable to submit Redtooth results.' }, { status: 502 });
 	}
 }

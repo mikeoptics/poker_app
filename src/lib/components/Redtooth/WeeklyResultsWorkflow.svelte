@@ -1,0 +1,230 @@
+<script>
+	import { onMount } from 'svelte';
+
+	let {
+		venueId,
+		venueName,
+		players = [],
+		payouts = [],
+		selectedWeek = null,
+		onSelectWeek = () => {},
+		onClose = () => {}
+	} = $props();
+
+	let weeks = $state([]);
+	let loadingWeeks = $state(true);
+	let weeksError = $state('');
+	let selected = $state();
+	let submitting = $state(false);
+	let submitError = $state('');
+	let submitStatus = $state('');
+	let sharing = $state(false);
+	let shareStatus = $state('');
+
+	const finishingOrder = $derived([...players]
+		.map((player) => ({
+			...player,
+			position: Number(player.eliminationPosition ?? player.position ?? 0)
+		}))
+		.filter((player) => player.position > 0)
+		.sort((a, b) => a.position - b.position));
+
+	function money(value) {
+		return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 2 }).format(Number(value) || 0);
+	}
+
+	onMount(async () => {
+		try {
+			if (selectedWeek) {
+				selected = selectedWeek;
+				if (selectedWeek.submittedAt) submitStatus = 'Results were already submitted to Redtooth.';
+			}
+			const response = await fetch('/api/redtooth?mode=weeks');
+			const data = await response.json();
+			if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to load Redtooth weeks.');
+			weeks = data.weeks ?? [];
+		} catch (error) {
+			weeksError = error instanceof Error ? error.message : 'Unable to load Redtooth weeks.';
+		} finally {
+			loadingWeeks = false;
+		}
+	});
+
+	async function chooseWeek(week) {
+		submitError = '';
+		try {
+			await onSelectWeek(week);
+			selected = week;
+		} catch (error) {
+			submitError = error instanceof Error ? error.message : 'Unable to select this week.';
+		}
+	}
+
+	async function submitResults() {
+		if (!selected?.gameId || submitting) return;
+		if (!window.confirm(`Submit the finishing positions for ${selected.label} to Redtooth?`)) return;
+		submitting = true;
+		submitError = '';
+		submitStatus = '';
+		try {
+			const response = await fetch('/api/redtooth', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					mode: 'submit',
+					gameId: selected.gameId,
+					results: finishingOrder.map((player) => ({ redtoothId: player.redtoothId, position: player.position }))
+				})
+			});
+			const data = await response.json();
+			if (!response.ok || !data.ok) throw new Error(data.error || 'Redtooth rejected the results.');
+			submitStatus = 'Results submitted to Redtooth.';
+		} catch (error) {
+			submitError = error instanceof Error ? error.message : 'Unable to submit results.';
+		} finally {
+			submitting = false;
+		}
+	}
+
+	async function shareResults() {
+		if (sharing) return;
+		sharing = true;
+		shareStatus = '';
+		try {
+			const width = 1200;
+			const padding = 64;
+			const rowHeight = 58;
+			const headerHeight = 250;
+			const height = padding * 2 + headerHeight + Math.max(1, finishingOrder.length) * rowHeight;
+			const canvas = document.createElement('canvas');
+			canvas.width = width;
+			canvas.height = height;
+			const ctx = canvas.getContext('2d');
+			if (!ctx) throw new Error('Unable to create results image.');
+			ctx.fillStyle = '#111519';
+			ctx.fillRect(0, 0, width, height);
+			ctx.fillStyle = '#8fa99a';
+			ctx.font = '700 22px system-ui, sans-serif';
+			ctx.fillText('TOURNAMENT RESULTS', padding, padding + 18);
+			ctx.fillStyle = '#f1f4f1';
+			ctx.font = '800 48px system-ui, sans-serif';
+			ctx.fillText(String(venueName || 'Poker tournament').slice(0, 38), padding, padding + 82);
+			ctx.fillStyle = '#aeb8b2';
+			ctx.font = '500 25px system-ui, sans-serif';
+			ctx.fillText(String(selected?.label || 'Weekly results'), padding, padding + 130);
+			ctx.fillText(new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date()), padding, padding + 170);
+			ctx.fillStyle = '#8fa99a';
+			ctx.font = '700 17px system-ui, sans-serif';
+			ctx.fillText('PLACE', padding, padding + 225);
+			ctx.fillText('PLAYER', padding + 150, padding + 225);
+			ctx.fillText('PAYOUT', width - padding - 180, padding + 225);
+			finishingOrder.forEach((player, index) => {
+				const y = padding + headerHeight + index * rowHeight;
+				ctx.fillStyle = index % 2 ? '#171e22' : '#20272c';
+				ctx.fillRect(padding, y, width - padding * 2, rowHeight);
+				ctx.fillStyle = '#a9b5ad';
+				ctx.font = '700 22px system-ui, sans-serif';
+				ctx.fillText(String(player.position), padding + 20, y + 37);
+				ctx.fillStyle = '#f0f2f0';
+				ctx.font = '600 24px system-ui, sans-serif';
+				ctx.fillText(String(player.name || 'Player').slice(0, 38), padding + 150, y + 37, width - 500);
+				const payout = payouts.find((item) => Number(item.place) === player.position)?.amount ?? 0;
+				ctx.fillStyle = '#d7c08f';
+				ctx.font = '700 23px system-ui, sans-serif';
+				ctx.textAlign = 'right';
+				ctx.fillText(money(payout), width - padding - 20, y + 37);
+				ctx.textAlign = 'left';
+			});
+			const blob = await new Promise((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Could not export the results image.')), 'image/png'));
+			const file = new File([blob], 'poker-weekly-results.png', { type: 'image/png' });
+			if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+				await navigator.share({ files: [file] });
+				shareStatus = 'Results image shared.';
+			} else {
+				const url = URL.createObjectURL(blob);
+				const link = document.createElement('a');
+				link.href = url;
+				link.download = 'poker-weekly-results.png';
+				link.click();
+				URL.revokeObjectURL(url);
+				shareStatus = 'Image downloaded. Attach it to your WhatsApp group.';
+			}
+		} catch (error) {
+			shareStatus = error instanceof Error && error.name === 'AbortError' ? 'Sharing cancelled.' : 'Unable to create or share the results image.';
+		} finally {
+			sharing = false;
+		}
+	}
+</script>
+
+<dialog open class="workflow" aria-labelledby="workflow-title">
+	<div class="panel">
+		{#if !selected}
+			<p class="eyebrow">REDTOOTH · WEEKLY RECORD</p>
+			<h2 id="workflow-title">Select the week to record</h2>
+			<p class="intro">Choose the unsubmitted week for this tournament. Results will be linked to that Redtooth week.</p>
+			{#if loadingWeeks}
+				<p class="muted">Loading available weeks…</p>
+			{:else if weeksError}
+				<p class="error" role="alert">{weeksError}</p>
+				<button class="secondary" onclick={() => location.reload()}>Retry</button>
+			{:else if weeks.length === 0}
+				<p class="muted">Redtooth has not returned any available weeks for this season.</p>
+			{:else}
+				<div class="week-list">
+					{#each weeks as week (week.gameId)}
+						<button class="week-option" onclick={() => chooseWeek(week)}>
+							<strong>Week {week.weekNumber}</strong>
+							<span>{week.dateLabel}</span>
+							<small>{week.statusLabel}</small>
+						</button>
+					{/each}
+				</div>
+			{/if}
+		{:else}
+			<p class="eyebrow">TOURNAMENT COMPLETE</p>
+			<h2 id="workflow-title">Final positions</h2>
+			<p class="intro">{venueName} · {selected.label}</p>
+			<div class="results-table">
+				<div class="result-row result-head"><span>Place</span><span>Player</span><span>Payout</span></div>
+				{#each finishingOrder as player (player.id)}
+					<div class="result-row">
+						<strong>{player.position}</strong>
+						<span>{player.name}</span>
+						<strong class="payout">{money(payouts.find((item) => Number(item.place) === player.position)?.amount ?? 0)}</strong>
+					</div>
+				{/each}
+			</div>
+			{#if submitError}<p class="error" role="alert">{submitError}</p>{/if}
+			{#if submitStatus}<p class="success" role="status">{submitStatus}</p>{/if}
+			{#if shareStatus}<p class="muted" role="status">{shareStatus}</p>{/if}
+			<button class="text-button" onclick={onClose}>Close results</button>
+			<div class="actions">
+				<button class="primary" onclick={submitResults} disabled={submitting || Boolean(selected?.submittedAt) || Boolean(submitStatus)}>{submitting ? 'Submitting…' : submitStatus ? 'Submitted to Redtooth' : 'Submit to Redtooth'}</button>
+				<button class="secondary" onclick={shareResults} disabled={sharing}>{sharing ? 'Generating image…' : 'Generate WhatsApp image'}</button>
+			</div>
+		{/if}
+	</div>
+</dialog>
+
+<style>
+	.workflow{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:16px;border:0;background:rgba(0,0,0,.78);color:inherit;overflow:auto}
+	.panel{width:min(720px,100%);max-height:min(92dvh,900px);overflow:auto;padding:clamp(20px,4vw,36px);border:1px solid #394149;border-radius:16px;background:#181d21;color:#f2f4f2;box-shadow:0 24px 80px #0009}
+	.eyebrow{margin:0 0 9px;color:#c4a36a;font-size:11px;font-weight:800;letter-spacing:.14em}
+	h2{margin:0;font-size:clamp(24px,5vw,34px);letter-spacing:-.04em}
+	.intro,.muted{color:#aeb8b2;line-height:1.5}
+	.week-list{display:grid;gap:8px;margin-top:20px}
+	.week-option{display:grid;grid-template-columns:100px 1fr auto;align-items:center;gap:12px;padding:15px;border:1px solid #394149;border-radius:9px;background:#20272c;color:#f2f4f2;text-align:left;cursor:pointer}
+	.week-option:hover{border-color:#c4a36a}.week-option small{color:#c4a36a;text-transform:uppercase;font-size:10px;font-weight:800}
+	.results-table{margin:20px 0;border-top:1px solid #394149}
+	.result-row{display:grid;grid-template-columns:72px minmax(0,1fr) 110px;gap:10px;align-items:center;padding:12px 8px;border-bottom:1px solid #30373d}
+	.result-head{color:#9ca7a1;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+	.result-row span{overflow-wrap:anywhere}.payout{text-align:right;color:#d7c08f;font-variant-numeric:tabular-nums}
+	.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+	button{font:inherit;cursor:pointer}
+	.primary,.secondary{min-height:44px;padding:10px 16px;border-radius:8px;font-weight:800}
+	.primary{border:1px solid #c4a36a;background:#c4a36a;color:#111}.secondary{border:1px solid #58635d;background:#27332d;color:#f1f4f1}
+	button:disabled{opacity:.55;cursor:wait}.text-button{margin-top:18px;padding:8px 0;border:0;background:transparent;color:#aeb8b2}
+	.error{color:#efaaaa}.success{color:#9bd5a8}
+	@media(max-width:520px){.week-option{grid-template-columns:1fr auto}.week-option small{grid-column:1/-1}.result-row{grid-template-columns:48px minmax(0,1fr) 82px}.actions{flex-direction:column}.actions button{width:100%}}
+</style>
