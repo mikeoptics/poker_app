@@ -87,15 +87,22 @@
 	}
 
 	async function shareResults() {
-		if (sharing) return;
+		if (sharing || (!selected?.submittedAt && !submitStatus.includes('submitted'))) return;
 		sharing = true;
 		shareStatus = '';
 		try {
+			// Fetch the live Redtooth standings after submission so the share image
+			// reflects the updated league table, not the tournament finishing order.
+			const standingsResponse = await fetch('/api/redtooth');
+			const standingsData = await standingsResponse.json();
+			if (!standingsResponse.ok || !standingsData.ok) throw new Error(standingsData.error || 'Unable to load updated league scores.');
+			const leaguePlayers = [...(standingsData.players ?? [])].sort((a, b) => Number(a.position) - Number(b.position));
+			if (!leaguePlayers.length) throw new Error('Redtooth returned no league scores to share.');
 			const width = 1200;
 			const padding = 64;
 			const rowHeight = 58;
 			const headerHeight = 250;
-			const height = padding * 2 + headerHeight + Math.max(1, finishingOrder.length) * rowHeight;
+			const height = padding * 2 + headerHeight + Math.max(1, leaguePlayers.length) * rowHeight;
 			const canvas = document.createElement('canvas');
 			canvas.width = width;
 			canvas.height = height;
@@ -105,7 +112,7 @@
 			ctx.fillRect(0, 0, width, height);
 			ctx.fillStyle = '#8fa99a';
 			ctx.font = '700 22px system-ui, sans-serif';
-			ctx.fillText('TOURNAMENT RESULTS', padding, padding + 18);
+			ctx.fillText('UPDATED LEAGUE STANDINGS', padding, padding + 18);
 			ctx.fillStyle = '#f1f4f1';
 			ctx.font = '800 48px system-ui, sans-serif';
 			ctx.fillText(String(venueName || 'Poker tournament').slice(0, 38), padding, padding + 82);
@@ -115,10 +122,11 @@
 			ctx.fillText(new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date()), padding, padding + 170);
 			ctx.fillStyle = '#8fa99a';
 			ctx.font = '700 17px system-ui, sans-serif';
-			ctx.fillText('PLACE', padding, padding + 225);
-			ctx.fillText('PLAYER', padding + 150, padding + 225);
-			ctx.fillText('PAYOUT', width - padding - 180, padding + 225);
-			finishingOrder.forEach((player, index) => {
+			ctx.fillText('RANK', padding, padding + 225);
+			ctx.fillText('PLAYER', padding + 120, padding + 225);
+			ctx.fillText('GAMES', width - padding - 270, padding + 225);
+			ctx.fillText('POINTS', width - padding - 20, padding + 225);
+			leaguePlayers.forEach((player, index) => {
 				const y = padding + headerHeight + index * rowHeight;
 				ctx.fillStyle = index % 2 ? '#171e22' : '#20272c';
 				ctx.fillRect(padding, y, width - padding * 2, rowHeight);
@@ -127,19 +135,21 @@
 				ctx.fillText(String(player.position), padding + 20, y + 37);
 				ctx.fillStyle = '#f0f2f0';
 				ctx.font = '600 24px system-ui, sans-serif';
-				ctx.fillText(String(player.name || 'Player').slice(0, 38), padding + 150, y + 37, width - 500);
-				const payout = payouts.find((item) => Number(item.place) === player.position)?.amount ?? 0;
+				ctx.fillText(String(player.name || 'Player').slice(0, 38), padding + 120, y + 37, width - 560);
+				ctx.fillStyle = '#aeb8b2';
+				ctx.font = '600 22px system-ui, sans-serif';
+				ctx.textAlign = 'right';
+				ctx.fillText(String(player.games ?? 0), width - padding - 270, y + 37);
 				ctx.fillStyle = '#d7c08f';
 				ctx.font = '700 23px system-ui, sans-serif';
-				ctx.textAlign = 'right';
-				ctx.fillText(money(payout), width - padding - 20, y + 37);
+				ctx.fillText(String(player.points ?? 0), width - padding - 20, y + 37);
 				ctx.textAlign = 'left';
 			});
 			const blob = await new Promise((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Could not export the results image.')), 'image/png'));
 			const file = new File([blob], 'poker-weekly-results.png', { type: 'image/png' });
 			if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
 				await navigator.share({ files: [file] });
-				shareStatus = 'Results image shared.';
+				shareStatus = 'Updated league standings shared.';
 			} else {
 				const url = URL.createObjectURL(blob);
 				const link = document.createElement('a');
@@ -147,10 +157,10 @@
 				link.download = 'poker-weekly-results.png';
 				link.click();
 				URL.revokeObjectURL(url);
-				shareStatus = 'Image downloaded. Attach it to your WhatsApp group.';
+				shareStatus = 'Updated league standings downloaded. Attach the image to your WhatsApp group.';
 			}
 		} catch (error) {
-			shareStatus = error instanceof Error && error.name === 'AbortError' ? 'Sharing cancelled.' : 'Unable to create or share the results image.';
+			shareStatus = error instanceof Error && error.name === 'AbortError' ? 'Sharing cancelled.' : 'Unable to create or share the updated league standings image.';
 		} finally {
 			sharing = false;
 		}
@@ -201,7 +211,7 @@
 			<button class="text-button" onclick={onClose}>Close results</button>
 			<div class="actions">
 				<button class="primary" onclick={submitResults} disabled={submitting || Boolean(selected?.submittedAt) || Boolean(submitStatus)}>{submitting ? 'Submitting…' : submitStatus ? 'Submitted to Redtooth' : 'Submit to Redtooth'}</button>
-				<button class="secondary" onclick={shareResults} disabled={sharing}>{sharing ? 'Generating image…' : 'Generate WhatsApp image'}</button>
+				<button class="secondary" onclick={shareResults} disabled={sharing || (!selected?.submittedAt && !submitStatus.includes('submitted'))}>{sharing ? 'Loading league scores…' : 'Share updated league scores to WhatsApp'}</button>
 			</div>
 		{/if}
 	</div>
