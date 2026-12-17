@@ -365,29 +365,29 @@ async function submitDirectorResults(session, gameId, results) {
 	// Redtooth has used several markup variants for the player score controls.
 	// Inspect select/input names, IDs and data attributes instead of assuming
 	// the player number only appears in a select's name.
-	for (const element of editHtml.matchAll(/<(?:select|input)\\b([^>]*)>/gi)) {
+	for (const element of editHtml.matchAll(/<(?:select|input)\b([^>]*)>/gi)) {
 		const attributes = element[1] ?? '';
-		for (const candidate of attributes.matchAll(/(?:name|id|data-player-id|data-playerid)\\s*=\\s*["'][^"']*?(\\d{3,})[^"']*["']/gi)) {
+		for (const candidate of attributes.matchAll(/(?:name|id|data-player-id|data-playerid)\s*=\s*["'][^"']*?(\d{3,})[^"']*["']/gi)) {
 			const playerId = Number(candidate[1]);
 			if (Number.isSafeInteger(playerId) && playerId > 0) playerIds.add(playerId);
 		}
 	}
 	if (!playerIds.size) {
-		for (const match of editHtml.matchAll(/(?:player_id|playerid|data-player-id)["']?\\s*[:=]\\s*["']?(\\d{3,})/gi)) {
+		for (const match of editHtml.matchAll(/(?:player_id|playerid|data-player-id)["']?\s*[:=]\s*["']?(\d{3,})/gi)) {
 			playerIds.add(Number(match[1]));
 		}
 	}
 	if (!playerIds.size) {
-		const title = cleanText(editHtml.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] ?? '');
+		const title = cleanText(editHtml.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '');
 		console.error('Redtooth score page did not expose player IDs:', {
 			url: editResponse.url,
 			title,
 			status: editResponse.status,
-			selectCount: [...editHtml.matchAll(/<select\\b/gi)].length,
-			inputCount: [...editHtml.matchAll(/<input\\b/gi)].length,
-			formCount: [...editHtml.matchAll(/<form\\b/gi)].length,
-			selectAttributes: [...editHtml.matchAll(/<select\\b([^>]*)>/gi)].slice(0, 12).map((match) => match[1].slice(0, 240)),
-			inputAttributes: [...editHtml.matchAll(/<input\\b([^>]*)>/gi)].slice(0, 12).map((match) => match[1].slice(0, 240)),
+			selectCount: [...editHtml.matchAll(/<select\b/gi)].length,
+			inputCount: [...editHtml.matchAll(/<input\b/gi)].length,
+			formCount: [...editHtml.matchAll(/<form\b/gi)].length,
+			selectAttributes: [...editHtml.matchAll(/<select\b([^>]*)>/gi)].slice(0, 12).map((match) => match[1].slice(0, 240)),
+			inputAttributes: [...editHtml.matchAll(/<input\b([^>]*)>/gi)].slice(0, 12).map((match) => match[1].slice(0, 240)),
 			pageStart: cleanText(editHtml).slice(0, 500)
 		});
 		throw new Error('Redtooth opened the selected week, but its player controls did not contain recognisable player IDs. No results were submitted. Check the server log for page diagnostics.');
