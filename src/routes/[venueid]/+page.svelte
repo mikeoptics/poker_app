@@ -1674,7 +1674,7 @@
 		buyInAmount = state.buyInAmount ?? 5;
 		tournamentStarted = Boolean(state.tournamentStarted || state.running || players.some((player) => player.eliminated));
 		mixedGames = Boolean(state.mixedGames);
-		if (Array.isArray(state.redtoothPlayers)) redtoothPlayers = state.redtoothPlayers;
+		if (Array.isArray(state.redtoothPlayers)) redtoothPlayers = state.redtoothWeek?.demoMode ? [] : state.redtoothPlayers;
 		eliminationEvent = state.eliminationEvent ?? null;
 		// Treat the event already stored at page load as historical; never replay it after refresh.
 		lastPlayedEliminationEventId = eliminationEvent?.id ?? '';
