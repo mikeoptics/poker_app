@@ -61,7 +61,7 @@
 	}
 
 	async function submitResults() {
-		if (!selected?.gameId || submitting) return;
+		if (selected?.demoMode || !selected?.gameId || submitting) return;
 		if (!window.confirm(`Submit the finishing positions for ${selected.label} to Redtooth?`)) return;
 		submitting = true;
 		submitError = '';
@@ -87,7 +87,7 @@
 	}
 
 	async function shareResults() {
-		if (sharing || (!selected?.submittedAt && !submitStatus.includes('submitted'))) return;
+		if (selected?.demoMode || sharing || (!selected?.submittedAt && !submitStatus.includes('submitted'))) return;
 		sharing = true;
 		shareStatus = '';
 		try {
@@ -173,6 +173,11 @@
 			<p class="eyebrow">REDTOOTH · WEEKLY RECORD</p>
 			<h2 id="workflow-title">Select the week to record</h2>
 			<p class="intro">Choose the unsubmitted week for this tournament. Results will be linked to that Redtooth week.</p>
+			<button class="week-option demo-option" onclick={() => chooseWeek({ demoMode: true, label: 'Demo mode' })}>
+				<strong>None</strong>
+				<span>Demo mode</span>
+				<small>NO LEAGUE UPDATE</small>
+			</button>
 			{#if loadingWeeks}
 				<p class="muted">Loading available weeks…</p>
 			{:else if weeksError}
@@ -192,9 +197,12 @@
 				</div>
 			{/if}
 		{:else}
-			<p class="eyebrow">TOURNAMENT COMPLETE</p>
+			<p class="eyebrow">{selected.demoMode ? 'DEMO MODE' : 'TOURNAMENT COMPLETE'}</p>
 			<h2 id="workflow-title">Final positions</h2>
 			<p class="intro">{venueName} · {selected.label}</p>
+			{#if selected.demoMode}
+				<p class="muted">This game is running in demo mode. No Redtooth league points, attendance or results will be recorded.</p>
+			{/if}
 			<div class="results-table">
 				<div class="result-row result-head"><span>Place</span><span>Player</span><span>Payout</span></div>
 				{#each finishingOrder as player (player.id)}
@@ -209,10 +217,12 @@
 			{#if submitStatus}<p class="success" role="status">{submitStatus}</p>{/if}
 			{#if shareStatus}<p class="muted" role="status">{shareStatus}</p>{/if}
 			<button class="text-button" onclick={onClose}>Close results</button>
-			<div class="actions">
-				<button class="primary" onclick={submitResults} disabled={submitting || Boolean(selected?.submittedAt) || Boolean(submitStatus)}>{submitting ? 'Submitting…' : submitStatus ? 'Submitted to Redtooth' : 'Submit to Redtooth'}</button>
-				<button class="secondary" onclick={shareResults} disabled={sharing || (!selected?.submittedAt && !submitStatus.includes('submitted'))}>{sharing ? 'Loading league scores…' : 'Share updated league scores to WhatsApp'}</button>
-			</div>
+			{#if !selected.demoMode}
+				<div class="actions">
+					<button class="primary" onclick={submitResults} disabled={submitting || Boolean(selected?.submittedAt) || Boolean(submitStatus)}>{submitting ? 'Submitting…' : submitStatus ? 'Submitted to Redtooth' : 'Submit to Redtooth'}</button>
+					<button class="secondary" onclick={shareResults} disabled={sharing || (!selected?.submittedAt && !submitStatus.includes('submitted'))}>{sharing ? 'Loading league scores…' : 'Share updated league scores to WhatsApp'}</button>
+				</div>
+			{/if}
 		{/if}
 	</div>
 </dialog>
@@ -226,6 +236,7 @@
 	.week-list{display:grid;gap:8px;margin-top:20px}
 	.week-option{display:grid;grid-template-columns:100px 1fr auto;align-items:center;gap:12px;padding:15px;border:1px solid #444247;border-radius:9px;background:#303034;color:#F1EEE9;text-align:left;cursor:pointer}
 	.week-option:hover{border-color:#98483D}.week-option small{color:#98483D;text-transform:uppercase;font-size:10px;font-weight:800}
+	.demo-option{margin-top:8px;border-color:#98483D;background:#292326}.demo-option small{color:#AAA5A0!important}
 	.results-table{margin:20px 0;border-top:1px solid #444247}
 	.result-row{display:grid;grid-template-columns:72px minmax(0,1fr) 110px;gap:10px;align-items:center;padding:12px 8px;border-bottom:1px solid #30373d}
 	.result-head{color:#AAA5A0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
