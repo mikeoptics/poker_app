@@ -1,5 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { fly } from 'svelte/transition';
 	import { ClockArrowUp, Settings } from '@lucide/svelte';
 	import { page } from '$app/state';
@@ -11,6 +12,21 @@
 		applyLocalResult,
 		projectedRows
 	} from '#lib/redtooth.js';
+
+	async function logout() {
+		try {
+			const response = await fetch('/api/td/login', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ logout: true })
+			});
+			if (!response.ok) throw new Error('Unable to log out. Please try again.');
+			await goto('/');
+		} catch (error) {
+			console.error('Logout failed:', error);
+			window.alert(error instanceof Error ? error.message : 'Unable to log out. Please try again.');
+		}
+	}
 
 	/** @typedef {{ sb:number; bb:number; minutes:number; game?:string; break?:boolean }} BlindLevel */
 	/** @typedef {{
@@ -2117,7 +2133,7 @@ function startCasting() {
 				<button class="install-gate-secondary" type="button" onclick={confirmHomeScreenInstall}>I've installed it — continue</button>
 			{/if}
 			{#if installStatus}<p class="install-gate-status" role="status">{installStatus}</p>{/if}
-			<a class="install-gate-back" href="/">Choose a different venue</a>
+			<a class="install-gate-back" href="/" onclick={(event) => { event.preventDefault(); void logout(); }}>Log out</a>
 		</section>
 	</main>
 {:else}
@@ -2638,7 +2654,7 @@ function startCasting() {
 
 				<div class="settings-option">
 					<div><strong>Venue</strong><span>{venueName}</span></div>
-					<a class="settings-venue-link" href="/">Change venue</a>
+					<a class="settings-venue-link" href="/" onclick={(event) => { event.preventDefault(); void logout(); }}>Log out</a>
 				</div>
 
 				<div class="settings-option settings-number-option">
