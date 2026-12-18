@@ -47,4 +47,7 @@
   .intro{color:#AAA5A0;line-height:1.55;margin:0 0 26px}label{display:block;margin:16px 0 7px;color:#9aa1a8;font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
   input{display:block;width:100%;padding:13px 14px;border:1px solid #444247;border-radius:9px;background:#171719;color:#fff;font:inherit;outline:none}input:focus{border-color:#98483D}
   button{width:100%;margin-top:20px;padding:13px 15px;border:0;border-radius:9px;background:#98483D;color:#F1EEE9;font:inherit;font-weight:800;cursor:pointer}button:disabled{opacity:.6;cursor:wait}.error{color:#e18c8c;margin:14px 0 0}
+
+  /* Keep control labels crisp and medium-weight across platforms. */
+  button { font-family: inherit; font-weight: 600; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 </style>
