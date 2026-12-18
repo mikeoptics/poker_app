@@ -237,4 +237,7 @@
 	button:disabled{opacity:.55;cursor:wait}.text-button{margin-top:18px;padding:8px 0;border:0;background:transparent;color:#AAA5A0}
 	.error{color:#efaaaa}.success{color:#9bd5a8}
 	@media(max-width:520px){.week-option{grid-template-columns:1fr auto}.week-option small{grid-column:1/-1}.result-row{grid-template-columns:48px minmax(0,1fr) 82px}.actions{flex-direction:column}.actions button{width:100%}}
+
+  /* Keep control labels crisp and medium-weight across platforms. */
+  button { font-family: inherit; font-weight: 600; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 </style>
