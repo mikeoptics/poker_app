@@ -239,7 +239,7 @@
 		gap: 1.25rem;
 	}
 	.sound-button {
-		border: 1px solid #B65345;
+		border: 1px solid #98483D;
 		border-radius: 8px;
 		padding: 0.55rem 0.9rem;
 		background: #242629;
@@ -269,10 +269,10 @@
 	.move-announcement {
 			flex: 0 0 auto;
 			padding: 16px 22px;
-			border: 1px solid #B65345;
+			border: 1px solid #98483D;
 			border-radius: 12px;
-			background: linear-gradient(110deg, #3a3020, #25251f);
-			color: #ffe3a3;
+			background: linear-gradient(110deg, #303034, #222225);
+			color: #F1EEE9;
 			font-size: clamp(1rem, 2vw, 2rem);
 			font-weight: 900;
 			letter-spacing: .015em;
@@ -301,7 +301,7 @@
 		padding: 3vh 2vw;
 	}
 	.game {
-		color: #CC6656;
+		color: #B65345;
 		font-size: clamp(1.3rem, 3vw, 3rem);
 		font-weight: 900;
 		letter-spacing: 0.12em;
