@@ -214,7 +214,7 @@
 	:global(body) {
 		margin: 0;
 		min-height: 100%;
-		background: #090d11;
+		background: #171719;
 		color: #f5f6f7;
 		font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 	}
@@ -224,7 +224,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2vh;
-		background: radial-gradient(circle at 20% 0%, #17242a, transparent 48%), #090d11;
+		background: radial-gradient(circle at 20% 0%, #17242a, transparent 48%), #171719;
 	}
 	header {
 		display: flex;
@@ -239,7 +239,7 @@
 		gap: 1.25rem;
 	}
 	.sound-button {
-		border: 1px solid #8d7548;
+		border: 1px solid #B65345;
 		border-radius: 8px;
 		padding: 0.55rem 0.9rem;
 		background: #242629;
@@ -269,7 +269,7 @@
 	.move-announcement {
 			flex: 0 0 auto;
 			padding: 16px 22px;
-			border: 1px solid #8d7548;
+			border: 1px solid #B65345;
 			border-radius: 12px;
 			background: linear-gradient(110deg, #3a3020, #25251f);
 			color: #ffe3a3;
@@ -301,7 +301,7 @@
 		padding: 3vh 2vw;
 	}
 	.game {
-		color: #d2b27a;
+		color: #CC6656;
 		font-size: clamp(1.3rem, 3vw, 3rem);
 		font-weight: 900;
 		letter-spacing: 0.12em;
