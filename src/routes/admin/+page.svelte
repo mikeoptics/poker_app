@@ -93,4 +93,7 @@
 	.status{display:inline-block;padding:5px 9px;border-radius:20px;background:#444247;color:#c4cbd0;font-size:.76rem}.status.current{background:#18352a;color:#8ed0aa}.status.behind{background:#402323;color:#edaaaa}.status.ahead{background:#33304a;color:#c6b8ef}
 	.empty{padding:36px;text-align:center;color:#AAA5A0;border:1px dashed #3b4249;border-radius:12px}.error,.warning{padding:12px 14px;border-radius:8px;background:#3c2525;color:#f0b4b4}.warning{background:#3c3423;color:#e4ca8b}footer{margin-top:20px;font-size:.8rem}
 	@media(max-width:850px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:650px){header,.table-heading{align-items:flex-start;flex-direction:column}.stats{gap:8px}.stats>div{padding:12px}.stats strong{font-size:1.35rem}.table-heading input{width:100%}}
+
+  /* Keep control labels crisp and medium-weight across platforms. */
+  button { font-family: inherit; font-weight: 600; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 </style>
