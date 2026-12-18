@@ -3946,5 +3946,8 @@ function startCasting() {
 		cursor: pointer;
 	}
 
+
+  /* Keep control labels crisp and medium-weight across platforms. */
+  button { font-family: inherit; font-weight: 600; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 </style>
 
