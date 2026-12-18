@@ -473,6 +473,7 @@ export async function POST({ request, cookies }) {
 		const body = await request.json();
 		if (body?.mode !== 'submit') return json({ ok: false, error: 'Unsupported Redtooth action.' }, { status: 400 });
 		const venueState = readVenue(session.venueId);
+		if (venueState?.redtoothWeek?.demoMode) return json({ ok: false, error: 'Demo mode games cannot be submitted to the Redtooth league.' }, { status: 409 });
 		if (!venueState?.redtoothWeek || Number(venueState.redtoothWeek.gameId) !== Number(body.gameId))
 			return json({ ok: false, error: 'Select the Redtooth week assigned to this tournament before submitting.' }, { status: 409 });
 		if (venueState.redtoothWeek.submittedAt)
