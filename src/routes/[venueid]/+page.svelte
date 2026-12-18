@@ -1483,6 +1483,11 @@
 	}
 
 	async function refreshRedtooth() {
+		if (redtoothWeek?.demoMode) {
+			redtoothLoading = false;
+			redtoothError = '';
+			return;
+		}
 		redtoothLoading = true;
 		redtoothError = '';
 
@@ -1638,6 +1643,10 @@
 		const result = await response.json();
 		if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to save the selected Redtooth week.');
 		redtoothWeek = result.redtoothWeek;
+		if (redtoothWeek?.demoMode) {
+			redtoothPlayers = [];
+			redtoothError = '';
+		}
 		weeklyWorkflowDismissed = false;
 	}
 
@@ -1973,7 +1982,7 @@ function startCasting() {
 				tournamentLoaded = true;
 				tournamentLoadError = '';
 				installStateChecked = true;
-				void refreshRedtooth();
+				if (!redtoothWeek?.demoMode) void refreshRedtooth();
 			})
 			.catch((error) => {
 				console.error('Tournament load failed:', error);
