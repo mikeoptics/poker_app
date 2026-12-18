@@ -425,6 +425,7 @@ export async function POST({ params, request, cookies }) {
 				if (week?.demoMode === true) {
 					s.redtoothWeek = { demoMode: true, label: 'Demo mode' };
 					for (const player of s.players ?? []) player.redtoothPendingPoints = 0;
+					if (Array.isArray(s.redtoothPlayers)) s.redtoothPlayers = s.redtoothPlayers.map((row) => ({ ...row, localGames: 0, localPoints: 0, pendingPoints: 0 }));
 					stampNonTimerUpdate(s);
 					await persist(params.venueid, s);
 					return json({ ok: true, redtoothWeek: s.redtoothWeek });
