@@ -1954,7 +1954,6 @@ function startCasting() {
 		});
 		appInstalled = window.matchMedia('(display-mode: standalone)').matches || /** @type {Navigator & { standalone?: boolean }} */ (window.navigator).standalone === true;
 		installGateComplete = appInstalled;
-		installStateChecked = true;
 		navigator.serviceWorker?.register('/service-worker.js').catch((error) => {
 			console.error('Service worker registration failed:', error);
 		});
@@ -1963,7 +1962,7 @@ function startCasting() {
 		);
 		eliminationSound.volume = 0.8;
 		const query = new URLSearchParams(window.location.search);
-		venueName = query.get('name') || `Venue ${venueId}`;
+		venueName = query.get('name') || 'Poker tournament';
 		redtoothSelectedVenue = { venueid: venueId, venuename: venueName, address1: '', address2: '', town: '', county: '', postcode: '', gamenight: '', distanceMiles: 0, active: '', lat: 0, lng: 0 };
 		window.__onGCastApiAvailable = (available) => { if (!available) castStatus = 'Google Cast API unavailable.'; };
 		const castScript = document.createElement('script');
@@ -1973,11 +1972,13 @@ function startCasting() {
 			.then(() => {
 				tournamentLoaded = true;
 				tournamentLoadError = '';
+				installStateChecked = true;
 				void refreshRedtooth();
 			})
 			.catch((error) => {
 				console.error('Tournament load failed:', error);
 				tournamentLoadError = error instanceof Error ? error.message : 'Unable to load this tournament.';
+				installStateChecked = true;
 			});
 		// Periodically flush pending player/settings changes. The timer is
 		// independent and remains anchored to the server's levelEndsAt timestamp.
@@ -2089,7 +2090,7 @@ function startCasting() {
 	<link rel="manifest" href={`/${venueId}/manifest.webmanifest?name=${encodeURIComponent(venueName)}`} />
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-	<link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@800&display=swap" rel="stylesheet" />
+	<link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@400;800&display=swap" rel="stylesheet" />
 	<link rel="icon" href="/poker-app-icon.svg" type="image/svg+xml" />
 	<link rel="apple-touch-icon" href="/poker-app-icon.svg" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2103,7 +2104,6 @@ function startCasting() {
 	<main class="install-gate">
 		<section class="install-gate-card">
 			<h1 class="install-gate-brand"><span class="install-gate-wordmark">STACKS</span><span class="install-gate-venue">for {venueName}</span></h1>
-			<p class="install-gate-label">YOUR VENUE APP</p>
 			<p class="install-gate-copy">Add this venue's poker app to your Home Screen for quick access. It will open directly to {venueName}.</p>
 			{#if installPrompt}
 				<button class="install-gate-primary" type="button" onclick={installApp}>Install {venueName}</button>
@@ -2726,10 +2726,9 @@ function startCasting() {
 	.install-gate-loading { min-height:100dvh; display:grid; place-items:center; padding:24px; background:#171719; color:#AAA5A0; }
 	.install-gate { min-height:100dvh; display:grid; place-items:center; padding:24px; background:radial-gradient(circle at top, rgba(255,255,255,.055), transparent 32rem),#171719; color:#F1EEE9; }
 	.install-gate-card { width:min(520px,100%); padding:clamp(26px,6vw,44px); border:1px solid #444247; border-radius:18px; background:#222225; box-shadow:0 24px 70px #0005; }
-	.install-gate-brand { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:.32em; row-gap:2px; margin:0 0 24px; font-family:"League Spartan",ui-sans-serif,system-ui,sans-serif; font-size:clamp(1.8rem,5vw,2rem); line-height:1; letter-spacing:-.01em; overflow-wrap:anywhere; }
+	.install-gate-brand { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:.32em; row-gap:2px; margin:0 0 24px; font-family:"League Spartan",ui-sans-serif,system-ui,sans-serif; font-size:clamp(1.8rem,5vw,2rem); font-weight:400; line-height:1; letter-spacing:-.01em; overflow-wrap:anywhere; }
 	.install-gate-wordmark { color:#F1EEE9; font-weight:800; text-shadow:0 1px 0 rgba(255,235,195,.35),0 2px 3px rgba(0,0,0,.4); }
 	.install-gate-venue { color:#AAA5A0; font-weight:400; text-shadow:none; }
-	.install-gate-label { margin:0 0 8px; color:#706D70; font-size:.68rem; font-weight:800; letter-spacing:.14em; }
 	.install-gate-copy { color:#AAA5A0; line-height:1.6; }
 	.install-gate-steps { display:grid; gap:12px; margin:24px 0; padding-left:22px; color:#c4cbd1; line-height:1.5; }
 	.install-gate-primary { width:100%; min-height:48px; margin-top:18px; padding:12px 18px; border:0; border-radius:9px; background:#98483D; color:#F1EEE9; font-weight:800; cursor:pointer; }
