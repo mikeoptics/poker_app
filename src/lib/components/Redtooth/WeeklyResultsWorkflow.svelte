@@ -235,7 +235,7 @@
 	.week-list{display:grid;gap:8px;margin-top:20px}
 	.week-option{display:grid;grid-template-columns:100px 1fr auto;align-items:center;gap:12px;padding:15px;border:1px solid #444247;border-radius:9px;background:#303034;color:#F1EEE9;text-align:left;cursor:pointer}
 	.week-option:hover{border-color:#98483D}.week-option small{color:#98483D;text-transform:uppercase;font-size:10px;font-weight:800}
-	.demo-option{margin-top:8px;border-color:#98483D;background:#292326}.demo-option small{color:#AAA5A0!important}
+	.demo-option{display:grid;width:100%;box-sizing:border-box;grid-template-columns:1fr auto;margin-top:8px;border-color:#98483D;background:#292326}.demo-option small{color:#AAA5A0!important}
 	.results-table{margin:20px 0;border-top:1px solid #444247}
 	.result-row{display:grid;grid-template-columns:72px minmax(0,1fr) 110px;gap:10px;align-items:center;padding:12px 8px;border-bottom:1px solid #30373d}
 	.result-head{color:#AAA5A0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
