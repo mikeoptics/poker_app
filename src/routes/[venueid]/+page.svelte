@@ -2087,6 +2087,9 @@ function startCasting() {
 	<meta name="description" content="Mixed poker tournament timer, table manager and payouts" />
 	<meta name="theme-color" content="#171719" />
 	<link rel="manifest" href={`/${venueId}/manifest.webmanifest?name=${encodeURIComponent(venueName)}`} />
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+	<link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@800&display=swap" rel="stylesheet" />
 	<link rel="icon" href="/poker-app-icon.svg" type="image/svg+xml" />
 	<link rel="apple-touch-icon" href="/poker-app-icon.svg" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2724,9 +2727,9 @@ function startCasting() {
 	.install-gate-loading { min-height:100dvh; display:grid; place-items:center; padding:24px; background:#171719; color:#AAA5A0; }
 	.install-gate { min-height:100dvh; display:grid; place-items:center; padding:24px; background:radial-gradient(circle at top, rgba(255,255,255,.055), transparent 32rem),#171719; color:#F1EEE9; }
 	.install-gate-card { width:min(520px,100%); padding:clamp(26px,6vw,44px); border:1px solid #444247; border-radius:18px; background:#222225; box-shadow:0 24px 70px #0005; }
-	.install-gate-brand { margin:0 0 34px; color:#F1EEE9; font-size:.75rem; font-weight:850; letter-spacing:.2em; }
+	.install-gate-brand { margin:0 0 34px; color:#F1EEE9; font-family:"League Spartan",ui-sans-serif,system-ui,sans-serif; font-size:clamp(2.65rem,9vw,3.5rem); font-weight:800; letter-spacing:-.01em; line-height:.9; text-shadow:0 1px 0 rgba(255,235,195,.35),0 2px 3px rgba(0,0,0,.4); }
 	.install-gate-label { margin:0 0 8px; color:#706D70; font-size:.68rem; font-weight:800; letter-spacing:.14em; }
-	.install-gate h1 { margin:0 0 14px; font-size:clamp(2rem,8vw,3rem); line-height:1.05; letter-spacing:-.045em; overflow-wrap:anywhere; }
+	.install-gate h1 { margin:0 0 14px; font-family:Inter,ui-sans-serif,system-ui,sans-serif; font-size:clamp(1.8rem,4vw,3rem); font-weight:650; line-height:1.15; letter-spacing:-.02em; overflow-wrap:anywhere; }
 	.install-gate-copy { color:#AAA5A0; line-height:1.6; }
 	.install-gate-steps { display:grid; gap:12px; margin:24px 0; padding-left:22px; color:#c4cbd1; line-height:1.5; }
 	.install-gate-primary { width:100%; min-height:48px; margin-top:18px; padding:12px 18px; border:0; border-radius:9px; background:#98483D; color:#F1EEE9; font-weight:800; cursor:pointer; }
