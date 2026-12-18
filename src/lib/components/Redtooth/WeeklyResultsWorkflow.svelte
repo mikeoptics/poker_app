@@ -174,8 +174,7 @@
 			<h2 id="workflow-title">Select the week to record</h2>
 			<p class="intro">Choose the unsubmitted week for this tournament. Results will be linked to that Redtooth week.</p>
 			<button class="week-option demo-option" onclick={() => chooseWeek({ demoMode: true, label: 'Demo mode' })}>
-				<strong>None</strong>
-				<span>Demo mode</span>
+				<strong>None - Demo mode</strong>
 				<small>NO LEAGUE UPDATE</small>
 			</button>
 			{#if loadingWeeks}
