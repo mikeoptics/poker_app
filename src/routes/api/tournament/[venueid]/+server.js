@@ -76,6 +76,7 @@ function eliminatedWithPositions(players) {
 }
 /** @param {any} state */
 function recalculateRedtoothResults(state) {
+	if (state.redtoothWeek?.demoMode) return;
 	const pointsForPlace = (/** @type {number} */ place) => (/** @type {Record<number, number>} */ ({ 1: 100, 2: 80, 3: 70, 4: 60, 5: 50, 6: 40, 7: 30, 8: 20 }))[place] ?? 10;
 	const eliminated = eliminatedWithPositions(state.players);
 	const results = new Map();
@@ -421,6 +422,13 @@ export async function POST({ params, request, cookies }) {
 			if (action === 'selectRedtoothWeek') {
 				if (!s) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
 				const week = body.week;
+				if (week?.demoMode === true) {
+					s.redtoothWeek = { demoMode: true, label: 'Demo mode' };
+					for (const player of s.players ?? []) player.redtoothPendingPoints = 0;
+					stampNonTimerUpdate(s);
+					await persist(params.venueid, s);
+					return json({ ok: true, redtoothWeek: s.redtoothWeek });
+				}
 				const gameId = Number(week?.gameId);
 				const weekNumber = Number(week?.weekNumber);
 				if (!Number.isSafeInteger(gameId) || gameId <= 0 || !Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 20)
@@ -576,6 +584,11 @@ export async function POST({ params, request, cookies }) {
 				firstPlayer.eliminatedAt = secondPlayer.eliminatedAt;
 				secondPlayer.eliminatedAt = firstTimestamp;
 				const reordered = eliminatedWithPositions(s.players);
+				if (s.redtoothWeek?.demoMode) {
+					stampNonTimerUpdate(s);
+					await persist(params.venueid, s);
+					return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], updatedAt: s.updatedAt });
+				}
 				const pointsForPlace = (/** @type {number} */ place) => (/** @type {Record<number, number>} */ ({ 1: 100, 2: 80, 3: 70, 4: 60, 5: 50, 6: 40, 7: 30, 8: 20 }))[place] ?? 10;
 				const pendingByRedtoothId = new Map(reordered.filter((/** @type {any} */ player) => !player.guest && player.redtoothId != null)
 					.map((/** @type {any} */ player) => [Number(player.redtoothId), Math.max(0, pointsForPlace(Number(player.eliminationPosition)) - 10)]));
