@@ -140,7 +140,7 @@
 				ctx.font = '600 22px system-ui, sans-serif';
 				ctx.textAlign = 'right';
 				ctx.fillText(String(player.games ?? 0), width - padding - 270, y + 37);
-				ctx.fillStyle = '#CC6656';
+				ctx.fillStyle = '#B65345';
 				ctx.font = '700 23px system-ui, sans-serif';
 				ctx.fillText(String(player.points ?? 0), width - padding - 20, y + 37);
 				ctx.textAlign = 'left';
@@ -220,20 +220,20 @@
 <style>
 	.workflow{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:16px;border:0;background:rgba(0,0,0,.78);color:inherit;overflow:auto}
 	.panel{width:min(720px,100%);max-height:min(92dvh,900px);overflow:auto;padding:clamp(20px,4vw,36px);border:1px solid #444247;border-radius:16px;background:#222225;color:#F1EEE9;box-shadow:0 24px 80px #0009}
-	.eyebrow{margin:0 0 9px;color:#B65345;font-size:11px;font-weight:800;letter-spacing:.14em}
+	.eyebrow{margin:0 0 9px;color:#98483D;font-size:11px;font-weight:800;letter-spacing:.14em}
 	h2{margin:0;font-size:clamp(24px,5vw,34px);letter-spacing:-.04em}
 	.intro,.muted{color:#AAA5A0;line-height:1.5}
 	.week-list{display:grid;gap:8px;margin-top:20px}
 	.week-option{display:grid;grid-template-columns:100px 1fr auto;align-items:center;gap:12px;padding:15px;border:1px solid #444247;border-radius:9px;background:#303034;color:#F1EEE9;text-align:left;cursor:pointer}
-	.week-option:hover{border-color:#B65345}.week-option small{color:#B65345;text-transform:uppercase;font-size:10px;font-weight:800}
+	.week-option:hover{border-color:#98483D}.week-option small{color:#98483D;text-transform:uppercase;font-size:10px;font-weight:800}
 	.results-table{margin:20px 0;border-top:1px solid #444247}
 	.result-row{display:grid;grid-template-columns:72px minmax(0,1fr) 110px;gap:10px;align-items:center;padding:12px 8px;border-bottom:1px solid #30373d}
 	.result-head{color:#AAA5A0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
-	.result-row span{overflow-wrap:anywhere}.payout{text-align:right;color:#CC6656;font-variant-numeric:tabular-nums}
+	.result-row span{overflow-wrap:anywhere}.payout{text-align:right;color:#B65345;font-variant-numeric:tabular-nums}
 	.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 	button{font:inherit;cursor:pointer}
 	.primary,.secondary{min-height:44px;padding:10px 16px;border-radius:8px;font-weight:800}
-	.primary{border:1px solid #B65345;background:#B65345;color:#111}.secondary{border:1px solid #58635d;background:#27332d;color:#F1EEE9}
+	.primary{border:1px solid #98483D;background:#98483D;color:#F1EEE9}.secondary{border:1px solid #58635d;background:#27332d;color:#F1EEE9}
 	button:disabled{opacity:.55;cursor:wait}.text-button{margin-top:18px;padding:8px 0;border:0;background:transparent;color:#AAA5A0}
 	.error{color:#efaaaa}.success{color:#9bd5a8}
 	@media(max-width:520px){.week-option{grid-template-columns:1fr auto}.week-option small{grid-column:1/-1}.result-row{grid-template-columns:48px minmax(0,1fr) 82px}.actions{flex-direction:column}.actions button{width:100%}}
