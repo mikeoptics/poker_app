@@ -1108,6 +1108,7 @@ let showHistoricalLeagueEditor = $state(false);
 			// The server returns the authoritative, fully updated tournament arrays.
 			players = result.players;
 			redtoothPlayers = result.redtoothPlayers ?? redtoothPlayers;
+			if (Array.isArray(result.skillStandings)) skillStandings = result.skillStandings;
 			eliminationEvent = result.eliminationEvent;
 
 			const eventId = result.eliminationEvent?.id;
@@ -1137,6 +1138,7 @@ let showHistoricalLeagueEditor = $state(false);
 			if (!response.ok) throw new Error(result.error || 'Unable to reorder finishing position.');
 			players = result.players;
 			redtoothPlayers = result.redtoothPlayers ?? redtoothPlayers;
+			if (Array.isArray(result.skillStandings)) skillStandings = result.skillStandings;
 		} catch (error) {
 			console.error('Elimination reorder failed:', error);
 			await loadTournament();
