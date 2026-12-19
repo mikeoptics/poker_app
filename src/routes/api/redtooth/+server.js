@@ -720,7 +720,7 @@ export async function POST({ request, cookies }) {
 		if (body?.mode === 'importSkill') {
 			const venueId = String(body.venueId ?? '');
 			const membershipId = Number(body.membershipId);
-			if (!/^\\d+$/.test(venueId) || Number(venueId) <= 0 || venueId !== String(session.venueId))
+			if (!/^\d+$/.test(venueId) || Number(venueId) <= 0 || venueId !== String(session.venueId))
 				return json({ ok: false, error: 'Log in as Tournament Director for this venue before importing its skill history.' }, { status: 403 });
 			if (!Number.isSafeInteger(membershipId) || membershipId <= 0)
 				return json({ ok: false, error: 'A valid Redtooth membership ID is required.' }, { status: 400 });
