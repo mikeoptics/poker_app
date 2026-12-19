@@ -439,7 +439,6 @@ async function importRedtoothPlayerHistory(session, membershipId) {
 	}
 	const activeSeasons = seasonActivity.filter((item) => item.participated);
 	const importedEvents = [];
-	const graphCache = new Map();
 	for (const item of activeSeasons) {
 		const weeksResponse = await redtoothDirectorRequest(REDTOOTH_WEEKS_URL, session.cookie, {
 			season: String(item.season), yearid: String(item.yearId), dataType: 'html'
@@ -456,16 +455,10 @@ async function importRedtoothPlayerHistory(session, membershipId) {
 				}
 				const roster = parseDirectorWeekPlayers(html);
 				if (!roster.some((player) => player.redtoothId === Number(membershipId)) || roster.length < 2) return null;
-				const graphResults = await mapWithConcurrency(roster, 5, async (player) => {
-					const cacheKey = `${player.redtoothId}:${item.yearId}:${item.season}`;
-					if (!graphCache.has(cacheKey)) {
-						graphCache.set(cacheKey, fetchPlayerGraphData(player.redtoothId, item.season, item.yearId));
-					}
-					const graph = await graphCache.get(cacheKey);
-					const weekScore = graph.find((entry) => entry.weekNumber === week.weekNumber);
-					return { redtoothId: player.redtoothId, name: player.name, points: Number(weekScore?.points ?? 0) };
-				});
-				const placements = rankPlayersByPoints(graphResults);
+				// Use actual finishing positions selected on Redtooth's historical score page.
+				const placements = roster
+					.filter((player) => Number.isInteger(player.position) && player.position > 0)
+					.map((player) => ({ redtoothId: player.redtoothId, name: player.name, position: player.position }));
 				if (placements.length < 2) return null;
 				return { event: {
 					eventId: `${item.yearId}-${item.season}-${week.gameId}`,
@@ -475,7 +468,7 @@ async function importRedtoothPlayerHistory(session, membershipId) {
 					weekNumber: week.weekNumber,
 					dateLabel: week.dateLabel,
 					completedAt: item.yearId * 10000 + item.season * 100 + week.weekNumber,
-					rankingSource: 'Redtooth weekly points; tied scores share position',
+					rankingSource: 'Redtooth historical finishing positions',
 					placements
 				} };
 			} catch (error) {
@@ -724,6 +717,41 @@ export async function POST({ request, cookies }) {
 	if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
 	try {
 		const body = await request.json();
+		if (body?.mode === 'importSkill') {
+			const venueId = String(body.venueId ?? '');
+			const membershipId = Number(body.membershipId);
+			if (!/^\\d+$/.test(venueId) || Number(venueId) <= 0 || venueId !== String(session.venueId))
+				return json({ ok: false, error: 'Log in as Tournament Director for this venue before importing its skill history.' }, { status: 403 });
+			if (!Number.isSafeInteger(membershipId) || membershipId <= 0)
+				return json({ ok: false, error: 'A valid Redtooth membership ID is required.' }, { status: 400 });
+			const imported = await importRedtoothPlayerHistory(session, membershipId);
+			const venueState = readVenue(venueId) ?? {};
+			const existing = Array.isArray(venueState.redtoothSkillImport?.events) ? venueState.redtoothSkillImport.events : [];
+			const eventsById = new Map(existing.map((event) => [String(event.eventId), event]));
+			for (const event of imported.events) eventsById.set(String(event.eventId), event);
+			venueState.redtoothSkillImport = {
+				importedAt: imported.importedAt,
+				seasonsChecked: imported.seasonsChecked,
+				seasonsWithActivity: imported.seasonsWithActivity,
+				events: [...eventsById.values()].sort((a, b) => Number(a.yearId) - Number(b.yearId) || Number(a.season) - Number(b.season) || Number(a.weekNumber) - Number(b.weekNumber))
+			};
+			writeVenue(venueId, venueState);
+			const calculated = calculateSkillRatingsFromEvents(venueState.redtoothSkillImport.events);
+			const record = calculated.ratings[String(membershipId)] ?? null;
+			const skillRating = record ? {
+				rating: Math.max(0, Number(record.mu) - 3 * Number(record.sigma)),
+				mu: Number(record.mu), sigma: Number(record.sigma),
+				games: Number(record.games) || 0,
+				provisional: Number(record.games) < 5
+			} : null;
+			return json({
+				ok: true, importedEvents: imported.events.length,
+				totalImportedEvents: venueState.redtoothSkillImport.events.length, skillRating,
+				message: skillRating
+					? `Imported ${imported.events.length} historical tournaments; STACKS Skill Rating recalculated.`
+					: 'Historical results were checked, but Redtooth returned no usable finishing positions for this player.'
+			});
+		}
 		if (body?.mode === 'edit') {
 			const gameId = Number(body.gameId);
 			const { recordedWeeks } = await getDirectorWeeks(session);
