@@ -6,6 +6,7 @@
 	const membershipId = $derived(data.membershipId);
 	let profile = $state(null);
 	let weeks = $state([]);
+	let historicalResults = $state([]);
 	let season = $state(null);
 	let loading = $state(true);
 	let error = $state('');
@@ -28,6 +29,7 @@
 			if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to load this player’s season performance.');
 			profile = result.player;
 			weeks = result.weeks ?? [];
+			historicalResults = result.historicalResults ?? [];
 			season = result.season;
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Unable to load this player’s season performance.';
@@ -73,6 +75,32 @@
 			<article class="stat-card"><span>BEST WEEK NUMBER</span><strong>{profile.bestWeekNumber ? `#${profile.bestWeekNumber}` : '—'}</strong></article>
 			<article class="stat-card"><span>LEAGUE POSITION</span><strong>{profile.leaguePosition ? `#${profile.leaguePosition}` : '—'}</strong></article>
 			<article class="stat-card"><span>STACKS SKILL RATING</span><strong>{profile.skillRating ? Math.round(profile.skillRating.rating) : '—'}</strong><small>{profile.skillRating ? `${profile.skillRating.games} tournaments${profile.skillRating.provisional ? ' · provisional' : ''}` : (profile.skillImportStatus ?? 'No imported results')}</small></article>
+		</section>
+
+		<section class="results-card">
+			<div class="section-heading">
+				<div><div class="eyebrow">REDTOOTH TOURNAMENT HISTORY</div><h2>Finishing positions</h2></div>
+				<div class="result-count">{historicalResults.length} recorded {historicalResults.length === 1 ? 'tournament' : 'tournaments'}</div>
+			</div>
+			{#if historicalResults.length}
+				<div class="results-table-wrap">
+					<table>
+						<thead><tr><th>SEASON</th><th>WEEK</th><th>FINISH</th><th>PLAYERS</th></tr></thead>
+						<tbody>
+							{#each historicalResults as result (result.eventId)}
+								<tr>
+									<td>Year {result.yearId} · Season {result.season}</td>
+									<td>Week {result.weekNumber}</td>
+									<td>#{result.position}</td>
+									<td>{result.fieldSize}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{:else}
+				<p class="empty-state">{profile.skillImportStatus}. Historical finishing positions will appear here once Redtooth's recorded score pages have been imported.</p>
+			{/if}
 		</section>
 
 		<section class="results-card">
