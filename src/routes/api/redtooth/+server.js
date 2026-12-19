@@ -5,6 +5,7 @@ import { readVenue, writeVenue } from '#lib/server/database.js';
 const REDTOOTH_VENUE_SEARCH_URL = 'https://www.redtoothpoker.com/venues/find_ajax/';
 
 const REDTOOTH_LEAGUE_URL = 'https://www.redtoothpoker.com/league/GetVenueLeagueTable';
+const REDTOOTH_PLAYER_GRAPH_URL = 'https://www.redtoothpoker.com/league/GetPlayerGraphData';
 
 // Redtooth seasons run for 13 weeks (91 days). Season 4, Year 20
 // starts on 19 October 2026. Calculate using the UK calendar date so
@@ -228,6 +229,31 @@ async function findVenues(query) {
  * @param {number|string} venueId
  */
 /** @param {number|string} venueId @param {number} season @param {number} yearId */
+async function fetchPlayerGraphData(punterId, season, yearId) {
+	const response = await fetch(REDTOOTH_PLAYER_GRAPH_URL, {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+			'User-Agent': 'Mozilla/5.0',
+			'X-Requested-With': 'XMLHttpRequest'
+		},
+		body: new URLSearchParams({
+			punterid: String(punterId),
+			season: String(season),
+			yearid: String(yearId)
+		})
+	});
+	if (!response.ok) throw new Error(`Redtooth player graph returned HTTP ${response.status}`);
+	const raw = (await response.text()).trim();
+	return raw.split('||').map((entry) => {
+		const [weekValue, pointsValue] = entry.split(',').map((value) => Number(value.trim()));
+		return { weekNumber: weekValue, points: pointsValue };
+	}).filter((entry) =>
+		Number.isInteger(entry.weekNumber) && entry.weekNumber > 0 &&
+		Number.isFinite(entry.points) && entry.points >= 0
+	).sort((a, b) => a.weekNumber - b.weekNumber);
+}
+
 async function fetchSeasonTable(venueId, season, yearId) {
 	const response = await fetch(REDTOOTH_LEAGUE_URL, {
 		method: 'POST',
@@ -470,52 +496,46 @@ export async function GET({ url, cookies }) {
 			});
 		}
 
-		const session = getTdSession(cookies);
-		if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
 		if (mode === 'player') {
-			const membershipId = Number(url.searchParams.get('membershipId'));
-			if (!Number.isSafeInteger(membershipId) || membershipId <= 0)
+			const membershipId = url.searchParams.get('membershipId') ?? '';
+			const venueId = url.searchParams.get('venueId') ?? '';
+			if (!/^\\d+$/.test(membershipId) || Number(membershipId) <= 0)
 				return json({ ok: false, error: 'A valid Redtooth membership ID is required.' }, { status: 400 });
+			if (!/^\\d+$/.test(venueId) || Number(venueId) <= 0)
+				return json({ ok: false, error: 'A valid Redtooth venue ID is required.' }, { status: 400 });
 
-			const { season, recordedWeeks } = await getDirectorWeeks(session);
-			const weeks = recordedWeeks
-				.map((week) => {
-					const player = week.players.find((entry) => entry.redtoothId === membershipId);
-					return player ? {
-						weekNumber: week.weekNumber,
-						dateLabel: week.dateLabel,
-						gameId: week.gameId,
-						position: player.position
-					} : null;
-				})
-				.filter(Boolean)
-				.sort((a, b) => a.weekNumber - b.weekNumber);
-			const playerName = recordedWeeks.flatMap((week) => week.players)
-				.find((player) => player.redtoothId === membershipId)?.name ?? null;
-			if (!playerName) return json({ ok: false, error: 'This player has no recorded results in the current season.' }, { status: 404 });
-
-			const finishes = weeks.filter((week) => week.position > 0);
-			const bestFinish = finishes.length ? Math.min(...finishes.map((week) => week.position)) : null;
-			const averageFinish = finishes.length
-				? Math.round((finishes.reduce((total, week) => total + week.position, 0) / finishes.length) * 10) / 10
-				: null;
+			const current = getRedtoothSeason();
+			const [graphWeeks, leaguePlayers] = await Promise.all([
+				fetchPlayerGraphData(Number(membershipId), current.season, current.yearId),
+				fetchSeasonTable(Number(venueId), current.season, current.yearId)
+			]);
+			const leaguePlayer = leaguePlayers.find((player) => player.redtoothId === Number(membershipId));
+			const totalPoints = graphWeeks.reduce((total, week) => total + week.points, 0);
+			const scoringWeeks = graphWeeks.filter((week) => week.points > 0);
+			const bestWeek = graphWeeks.reduce((best, week) => week.points > best.points ? week : best, { weekNumber: null, points: 0 });
+			const weeks = graphWeeks.map((week) => ({
+				...week,
+				dateLabel: `Week ${week.weekNumber}`
+			}));
 			return json({
 				ok: true,
-				season,
-				membershipId,
+				season: current.season,
+				yearId: current.yearId,
+				membershipId: Number(membershipId),
 				player: {
-					name: playerName,
-					weeksEntered: weeks.length,
-					weeksPlayed: weeks.length,
-					weeksPlaced: finishes.length,
-					wins: finishes.filter((week) => week.position === 1).length,
-					podiums: finishes.filter((week) => week.position <= 3).length,
-					bestFinish,
-					averageFinish
+					name: leaguePlayer?.name ?? `Player ${membershipId}`,
+					weeksPlayed: scoringWeeks.length,
+					totalPoints,
+					bestWeekPoints: bestWeek.points,
+					bestWeekNumber: bestWeek.weekNumber,
+					leaguePosition: leaguePlayer?.position ?? null
 				},
 				weeks
 			});
 		}
+
+		const session = getTdSession(cookies);
+		if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
 		if (mode === 'weeks') {
 			const result = await getDirectorWeeks(session);
 			return json({ ok: true, ...result });
