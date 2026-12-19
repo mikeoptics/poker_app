@@ -431,6 +431,7 @@ export async function POST({ params, request, cookies }) {
 					s.redtoothWeek = { demoMode: true, label: 'Demo mode' };
 					for (const player of s.players ?? []) player.redtoothPendingPoints = 0;
 					if (Array.isArray(s.redtoothPlayers)) s.redtoothPlayers = s.redtoothPlayers.map((row) => ({ ...row, localGames: 0, localPoints: 0, pendingPoints: 0 }));
+					refreshSkillRatings(s, params.venueid);
 					stampNonTimerUpdate(s);
 					await persist(params.venueid, s);
 					return json({ ok: true, redtoothWeek: s.redtoothWeek });
@@ -440,6 +441,7 @@ export async function POST({ params, request, cookies }) {
 				if (!Number.isSafeInteger(gameId) || gameId <= 0 || !Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 20)
 					return json({ error: 'Invalid Redtooth week selection.' }, { status: 400 });
 				s.redtoothWeek = { gameId, weekNumber, dateLabel: String(week.dateLabel ?? '').slice(0, 80), label: String(week.label ?? '').slice(0, 120) };
+				refreshSkillRatings(s, params.venueid);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
 				return json({ ok: true, redtoothWeek: s.redtoothWeek });
