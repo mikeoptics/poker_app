@@ -24,6 +24,8 @@ These are positions inferred from Redtooth's point ladder, not placements retrie
 
 ## STACKS skill rating
 
-TrueSkill requires the finishing order of the full field, not just one player's individual points graph. The player graph endpoint supplies only that player's weekly points. Consequently, this endpoint alone cannot produce a defensible multi-player TrueSkill update. The historical profile finishes are available independently; skill ratings should only be calculated when full-field results are available.
+A player profile's **Import Redtooth history** action imports the venue's historical weekly score pages using the venue's Tournament Director session. It reads the actual selected finishing positions and player membership IDs from each Redtooth score page; it does not use STACKS `skillHistory` and does not infer tournament placements from the individual points graph.
 
-The existing rating model uses Gaussian skill estimates (mean and uncertainty), with a conservative public score of mu - 3*sigma. Its multi-player update is an approximation using adjacent finishing groups, not Microsoft's full factor-graph/expectation-propagation implementation.
+Imported full-field events are merged into the venue's `redtoothSkillImport.events` store. The profile then recalculates ratings from those imported events. The import requires an active Tournament Director login for the same venue as the profile.
+
+The rating model uses Gaussian skill estimates (mean and uncertainty), with a conservative public score of mu - 3*sigma. Its multi-player update is an approximation using adjacent finishing groups, not Microsoft's full factor-graph/expectation-propagation implementation.
