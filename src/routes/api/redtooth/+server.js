@@ -302,14 +302,14 @@ async function redtoothDirectorRequest(url, cookie, body) {
 
 function parseDirectorWeeks(html) {
 	const weeksByGameId = new Map();
-	const rowMatches = [...html.matchAll(/<tr\\b[^>]*>[\\s\\S]*?<\\/tr>/gi)];
+	const rowMatches = [...html.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)];
 
 	// Redtooth has returned more than one layout for this endpoint. In some
 	// responses the week link is inside a table row; in others the table markup
 	// is omitted. Find the edit link first, then derive the week/date from its
 	// containing row (or its surrounding text) rather than requiring a fixed
 	// number of cells.
-	const linkMatches = [...html.matchAll(/<a\\b([^>]*href\\s*=\\s*["'][^"']*editscores\\/(\\d+)[^"']*["'][^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+	const linkMatches = [...html.matchAll(/<a\b([^>]*href\s*=\s*["'][^"']*editscores\/(\d+)[^"']*["'][^>]*)>([\s\S]*?)<\/a>/gi)];
 
 	for (const link of linkMatches) {
 		const gameId = Number(link[2]);
@@ -321,19 +321,19 @@ function parseDirectorWeeks(html) {
 			return linkIndex >= rowStart && linkIndex < rowStart + match[0].length;
 		});
 		const contextHtml = row?.[0] ?? link[0];
-		const cells = [...contextHtml.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)]
+		const cells = [...contextHtml.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)]
 			.map((cell) => cleanText(cell[1]));
 		const contextText = cleanText(contextHtml);
 		const linkText = cleanText(link[3]);
-		const weekMatch = contextText.match(/\\bweek\\s*(\\d{1,2})\\b/i)
-			?? linkText.match(/\\bweek\\s*(\\d{1,2})\\b/i);
-		const numericCell = cells.find((cell) => /^\\d{1,2}$/.test(cell));
+		const weekMatch = contextText.match(/\bweek\s*(\d{1,2})\b/i)
+			?? linkText.match(/\bweek\s*(\d{1,2})\b/i);
+		const numericCell = cells.find((cell) => /^\d{1,2}$/.test(cell));
 		const weekNumber = Number(weekMatch?.[1] ?? numericCell ?? 0);
 		if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 20) continue;
 
 		const dateLabel = cells.length > 1
-			? cells.find((cell) => cell !== String(weekNumber) && !/^week\\s*\\d+$/i.test(cell)) ?? ''
-			: contextText.replace(new RegExp('\\\\bweek\\\\s*' + weekNumber + '\\\\b', 'i'), '').trim();
+			? cells.find((cell) => cell !== String(weekNumber) && !/^week\s*\d+$/i.test(cell)) ?? ''
+			: contextText.replace(new RegExp('\\bweek\\s*' + weekNumber + '\\b', 'i'), '').trim();
 		weeksByGameId.set(gameId, {
 			weekNumber,
 			dateLabel: dateLabel || 'Date unavailable',
