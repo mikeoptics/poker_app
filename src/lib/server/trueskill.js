@@ -29,20 +29,6 @@ function normalCdf(value) {
 	return value >= 0 ? probability : 1 - probability;
 }
 
-function updateWinnerLoser(winner, loser) {
-	const c = Math.sqrt(winner.sigma ** 2 + loser.sigma ** 2 + 2 * BETA ** 2);
-	const t = (winner.mu - loser.mu) / c;
-	const denominator = Math.max(1e-12, normalCdf(t));
-	const v = normalPdf(t) / denominator;
-	const w = v * (v + t);
-	const winnerVariance = winner.sigma ** 2;
-	const loserVariance = loser.sigma ** 2;
-	winner.mu += (winnerVariance / c) * v;
-	loser.mu -= (loserVariance / c) * v;
-	winner.sigma = Math.max(MIN_SIGMA, winner.sigma * Math.sqrt(Math.max(1e-9, 1 - (winnerVariance / (c * c)) * w)));
-	loser.sigma = Math.max(MIN_SIGMA, loser.sigma * Math.sqrt(Math.max(1e-9, 1 - (loserVariance / (c * c)) * w)));
-}
-
 function applyMatch(ratings, placements, playedAt) {
 	const ranked = placements
 		.filter((item) => Number.isSafeInteger(Number(item.redtoothId)) && Number(item.redtoothId) > 0 && Number.isInteger(Number(item.position)) && Number(item.position) > 0)
