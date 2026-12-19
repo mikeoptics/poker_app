@@ -654,6 +654,24 @@ export async function GET({ url, cookies }) {
 				...week,
 				dateLabel: `Week ${week.weekNumber}`
 			}));
+			// The graph endpoint only supplies weekly points. Historical finishing
+			// positions come from the imported Redtooth score pages.
+			const historicalResults = (Array.isArray(skillImport?.events) ? skillImport.events : [])
+				.map((event) => {
+					const placement = (event.placements ?? []).find((item) => Number(item.redtoothId) === Number(membershipId));
+					if (!placement) return null;
+					return {
+						eventId: event.eventId,
+						yearId: Number(event.yearId),
+						season: Number(event.season),
+						weekNumber: Number(event.weekNumber),
+						dateLabel: String(event.dateLabel ?? ''),
+						position: Number(placement.position),
+						fieldSize: (event.placements ?? []).length
+					};
+				})
+				.filter(Boolean)
+				.sort((a, b) => b.yearId - a.yearId || b.season - a.season || b.weekNumber - a.weekNumber);
 			return json({
 				ok: true,
 				season: current.season,
@@ -669,7 +687,8 @@ export async function GET({ url, cookies }) {
 					skillRating,
 					skillImportStatus
 				},
-				weeks
+				weeks,
+				historicalResults
 			});
 		}
 
