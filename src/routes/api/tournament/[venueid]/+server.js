@@ -530,7 +530,7 @@ export async function POST({ params, request, cookies }) {
 				refreshSkillRatings(s, params.venueid);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
-				return json({ ok: true, player, nextPlayerId: s.nextPlayerId, updatedAt: s.updatedAt });
+				return json({ ok: true, player, nextPlayerId: s.nextPlayerId, skillStandings: getSkillStandings(s), updatedAt: s.updatedAt });
 			}
 			if (action === 'deletePlayer') {
 				if (!s || !Array.isArray(s.players)) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
