@@ -319,8 +319,18 @@ let showHistoricalLeagueEditor = $state(false);
 		redtoothPlayers.filter((row) => row.qualification === 'playoff').length
 	);
 
+	// The directory is also populated from the same Redtooth response and can
+	// remain available when the active-season array has not yet been hydrated.
+	// Only use directory entries with a real current-season position so that
+	// previous-season autocomplete-only players are not shown as zero-point rows.
+	const dashboardLeagueSource = $derived(
+		redtoothPlayers.length
+			? redtoothPlayers
+			: redtoothPlayerDirectory.filter((row) => Number(row.position) > 0)
+	);
+
 	const redtoothLeague = $derived(
-		projectedRows(/** @type {import('#lib/redtooth.js').RedtoothRow[]} */ (redtoothPlayers)).map((/** @type {import('#lib/redtooth.js').RedtoothRow} */ row) => {
+		projectedRows(/** @type {import('#lib/redtooth.js').RedtoothRow[]} */ (dashboardLeagueSource)).map((/** @type {import('#lib/redtooth.js').RedtoothRow} */ row) => {
 			const projectedPosition = row.projectedPosition ?? 0;
 
 			return {
