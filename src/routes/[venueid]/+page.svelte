@@ -1360,6 +1360,7 @@ let showHistoricalLeagueEditor = $state(false);
 			if (!restoredPlayer) return;
 
 			redtoothPlayers = result.redtoothPlayers ?? redtoothPlayers;
+			if (Array.isArray(result.skillStandings)) skillStandings = result.skillStandings;
 		} catch (error) {
 			console.error('Player restoration failed:', error);
 			await loadTournament();
