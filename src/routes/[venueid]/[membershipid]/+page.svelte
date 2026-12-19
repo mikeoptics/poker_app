@@ -16,7 +16,7 @@
 		// Read the dynamic route parameter directly when the page mounts. This
 		// avoids issuing the API request with an uninitialised derived value.
 		const membershipId = String(page.params.membershipid ?? '').trim();
-		if (!/^\\d+$/.test(membershipId) || Number(membershipId) <= 0) {
+		if (!/^\d+$/.test(membershipId) || Number(membershipId) <= 0) {
 			error = 'This profile link does not contain a valid Redtooth membership ID.';
 			loading = false;
 			return;
