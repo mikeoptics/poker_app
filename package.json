@@ -12,6 +12,7 @@
 		"start": "PORT=5173 node build",
 		"preview": "vite preview",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json",
+		"test": "node --test src/lib/server/*.test.js",
 		"lint": "prettier --check .",
 		"format": "prettier --write ."
 	},
