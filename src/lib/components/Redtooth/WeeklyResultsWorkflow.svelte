@@ -272,7 +272,11 @@
 			{#if !editSelectedWeek}
 				<h2 id="workflow-title">Edit previous results</h2>
 				<p class="intro">Select a week already recorded in the current season. Previous seasons are not available here.</p>
-				{#if recordedWeeks.length === 0}
+				{#if loadingWeeks}
+					<p class="muted">Loading recorded weeks…</p>
+				{:else if weeksError}
+					<p class="error" role="alert">{weeksError}</p>
+				{:else if recordedWeeks.length === 0}
 					<p class="muted">There are no recorded weeks available to edit in the current season.</p>
 				{:else}
 					<div class="week-list">
@@ -295,7 +299,7 @@
 							<strong>{player.name}</strong>
 							<select aria-label={`Finishing position for ${player.name}`} value={String(player.position)} onchange={(event) => updateEditPosition(player.redtoothId, event.currentTarget.value)}>
 								<option value="0">Not placed</option>
-								{#each placementOptions.slice(1, editPlayers.length + 1) as position}
+								{#each placementOptions.slice(1) as position}
 									<option value={String(position)}>{position}{position === 1 ? 'st' : position === 2 ? 'nd' : position === 3 ? 'rd' : 'th'}</option>
 								{/each}
 							</select>
