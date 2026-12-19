@@ -82,3 +82,33 @@ test('uncertainty falls and provisional status clears with repeated results', ()
 	assert.equal(winner.provisional, false);
 	assert.ok(winner.sigma < 25 / 3);
 });
+
+test('the single remaining active player is recorded as tournament winner', () => {
+	const state = {
+		tournamentId: 'venue-1-winner-active',
+		tournamentStarted: true,
+		players: [
+			{ id: 1, name: 'Champion', redtoothId: 101, eliminated: false },
+			{ id: 2, name: 'Runner-up', redtoothId: 102, eliminated: true, eliminatedAt: 200 },
+			{ id: 3, name: 'Third', redtoothId: 103, eliminated: true, eliminatedAt: 100 }
+		]
+	};
+	refreshSkillRatings(state, 1);
+	assert.equal(state.skillHistory.length, 1);
+	assert.deepEqual(state.skillHistory[0].placements.map((player) => [player.redtoothId, player.position]), [
+		[101, 1], [102, 2], [103, 3]
+	]);
+	assert.ok(state.skillRatings['101'].mu > state.skillRatings['102'].mu);
+});
+
+test('one remaining player is not treated as a completed game before the tournament starts', () => {
+	const state = {
+		tournamentId: 'venue-1-not-started',
+		players: [
+			{ id: 1, name: 'A', redtoothId: 101, eliminated: false },
+			{ id: 2, name: 'B', redtoothId: 102, eliminated: true, eliminatedAt: 100 }
+		]
+	};
+	refreshSkillRatings(state, 1);
+	assert.equal(state.skillHistory.length, 0);
+});
