@@ -182,6 +182,7 @@ function publicState(s) {
 					? Math.max(1, Number(row.localGames ?? 0))
 					: Number(row.localGames ?? 0));
 			return {
+				redtoothId: Number(row.redtoothId ?? 0) || null,
 				position: Number(row.position ?? 9999),
 				name: String(row.name ?? ''),
 				games,
