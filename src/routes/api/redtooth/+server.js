@@ -678,6 +678,8 @@ export async function GET({ url, cookies }) {
 						weekNumber: Number(event.weekNumber),
 						dateLabel: String(event.dateLabel ?? ''),
 						position: Number(placement.position),
+						points: Number(placement.points) || 0,
+						tied: (event.placements ?? []).filter((item) => Number(item.position) === Number(placement.position)).length > 1,
 						fieldSize: (event.placements ?? []).length
 					};
 				})
