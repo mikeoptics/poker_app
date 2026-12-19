@@ -10,29 +10,6 @@
 	let season = $state(null);
 	let loading = $state(true);
 	let error = $state('');
-	let importingSkill = $state(false);
-	let skillImportMessage = $state('');
-
-	async function importSkillRating() {
-		if (importingSkill) return;
-		importingSkill = true;
-		skillImportMessage = '';
-		try {
-			const response = await fetch('/api/redtooth', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ mode: 'importSkill', venueId: String(data.venueId ?? ''), membershipId: String(data.membershipId ?? '') })
-			});
-			const result = await response.json();
-			if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to import historical Redtooth results.');
-			profile = { ...profile, skillRating: result.skillRating, skillImportStatus: result.message };
-			skillImportMessage = result.message;
-		} catch (err) {
-			skillImportMessage = err instanceof Error ? err.message : 'Unable to import historical Redtooth results.';
-		} finally {
-			importingSkill = false;
-		}
-	}
 
 	const scoredWeeks = $derived(weeks.filter((week) => Number(week.points) > 0));
 	const maxPoints = $derived(Math.max(1, ...weeks.map((week) => Number(week.points) || 0)));
@@ -97,7 +74,7 @@
 			<article class="stat-card"><span>BEST WEEK</span><strong>{profile.bestWeekPoints}</strong></article>
 			<article class="stat-card"><span>BEST WEEK NUMBER</span><strong>{profile.bestWeekNumber ? `#${profile.bestWeekNumber}` : '—'}</strong></article>
 			<article class="stat-card"><span>LEAGUE POSITION</span><strong>{profile.leaguePosition ? `#${profile.leaguePosition}` : '—'}</strong></article>
-			<article class="stat-card skill-card"><span>STACKS SKILL RATING</span><strong>{profile.skillRating ? Math.round(profile.skillRating.rating) : '—'}</strong><small>{profile.skillRating ? `${profile.skillRating.games} tournaments${profile.skillRating.provisional ? ' · provisional' : ''}` : (profile.skillImportStatus ?? 'No imported results')}</small><button class="skill-import-button" onclick={importSkillRating} disabled={importingSkill}>{importingSkill ? 'Importing history…' : profile.skillRating ? 'Refresh imported history' : 'Import Redtooth history'}</button>{#if skillImportMessage}<small class="skill-import-message" role="status">{skillImportMessage}</small>{/if}</article>
+			<article class="stat-card skill-card"><span>STACKS SKILL RATING</span><strong>{profile.skillRating ? Math.round(profile.skillRating.rating) : '—'}</strong><small>{profile.skillRating ? `${profile.skillRating.games} tournaments${profile.skillRating.provisional ? ' · provisional' : ''}` : (profile.skillImportStatus ?? 'Not enough full-field data')}</small></article>
 		</section>
 
 		<section class="results-card">
@@ -175,9 +152,6 @@
 	.stat-card span { color:#858087; font-size:9px; font-weight:750; letter-spacing:.1em; }
 	.stat-card strong { color:#F1EEE9; font-size:26px; font-weight:650; font-variant-numeric:tabular-nums; }
 	.stat-card small { color:#858087; font-size:10px; }
-	.skill-import-button { align-self:flex-start; min-height:30px; padding:0 9px; border:1px solid #65443f; border-radius:5px; background:#302629; color:#E0B1A6; font-family:inherit; font-size:10px; font-weight:600; cursor:pointer; }
-	.skill-import-button:disabled { opacity:.55; cursor:wait; }
-	.skill-import-message { line-height:1.4; }
 	.results-card { margin-top:16px; padding:20px; }
 	.section-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding-bottom:15px; }
 	h2 { margin:5px 0 0; font-size:19px; font-weight:600; }
