@@ -2304,7 +2304,11 @@ function startCasting() {
 											<tr>
 												<td>{row.position}</td>
 												<td>
-													<span class="home-standing-name">{row.name}</span>
+													{#if row.redtoothId}
+														<a class="home-standing-name home-standing-link" href={`/${venueId}/${row.redtoothId}`}>{row.name}</a>
+													{:else}
+														<span class="home-standing-name">{row.name}</span>
+													{/if}
 													{#if row.qualification}<span class="home-qualification">{row.qualification === 'regional' ? 'Regional' : 'Playoff'}</span>{/if}
 												</td>
 												<td>{row.games}</td>
@@ -4145,6 +4149,9 @@ function startCasting() {
   .home-standings-table td:first-child { width:32px; color:#858087; }
   .home-standings-table td:nth-child(3),.home-standings-table td:last-child { text-align:right; }
   .home-standing-name { color:#F1EEE9; font-weight:550; }
+  .home-standing-link { text-decoration:none; text-underline-offset:3px; }
+  .home-standing-link:hover { color:#E0B1A6; text-decoration:underline; }
+  .home-standing-link:focus-visible { outline:2px solid #B65345; outline-offset:3px; border-radius:2px; }
   .home-qualification { display:inline-block; margin-left:7px; padding:2px 5px; border-radius:3px; background:#302629; color:#d9a196; font-size:8px; font-weight:700; text-transform:uppercase; }
   .home-standing-points { color:#F1EEE9!important; font-weight:650; }
   .home-standings-message { margin:12px 0; color:#AAA5A0; font-size:12px; line-height:1.5; }
