@@ -85,7 +85,7 @@
 			{#if historicalResults.length}
 				<div class="results-table-wrap">
 					<table>
-						<thead><tr><th>SEASON</th><th>WEEK</th><th>POINTS</th><th>INFERRED FINISH</th><th>PLAYERS</th></tr></thead>
+						<thead><tr><th>SEASON</th><th>WEEK</th><th>POINTS</th><th>INFERRED FINISH</th></tr></thead>
 						<tbody>
 							{#each historicalResults as result (result.eventId)}
 								<tr>
@@ -93,7 +93,6 @@
 									<td>Week {result.weekNumber}</td>
 									<td>{result.points}</td>
 									<td>#{result.position}{result.tied ? ' (joint)' : ''}</td>
-									<td>{result.fieldSize}</td>
 								</tr>
 							{/each}
 						</tbody>
