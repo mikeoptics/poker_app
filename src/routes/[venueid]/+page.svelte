@@ -886,6 +886,7 @@ let showHistoricalLeagueEditor = $state(false);
 			if (!response.ok) throw new Error(result.error || 'Unable to delete player.');
 			players = result.players;
 			redtoothPlayers = result.redtoothPlayers ?? redtoothPlayers;
+			if (Array.isArray(result.skillStandings)) skillStandings = result.skillStandings;
 			balanceSuggestions = [];
 			balanceMessage = '';
 			rebalanceTables();
@@ -983,6 +984,7 @@ let showHistoricalLeagueEditor = $state(false);
 			const result = await response.json();
 			if (!response.ok) throw new Error(result.error || 'Unable to add player.');
 			players = [...players, result.player];
+			if (Array.isArray(result.skillStandings)) skillStandings = result.skillStandings;
 			nextPlayerId = result.nextPlayerId;
 			// Keep existing seats stable. If adding this player exceeds a table's
 			// capacity, offer a split rather than silently redistributing everyone.
