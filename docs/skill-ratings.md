@@ -14,7 +14,7 @@ The update uses the standard TrueSkill truncated-Gaussian pairwise equations on 
 
 ## Tournament lifecycle
 
-Ratings update only when a tournament is complete (no active players remain), and only for players linked to a Redtooth membership ID. Guests and unlinked players are excluded because STACKS does not yet have a stable identity for them. Demo-mode results never count.
+Ratings update when a tournament is complete (one active champion remains, or all players have been eliminated), and only for players linked to a Redtooth membership ID. Guests and unlinked players are excluded because STACKS does not yet have a stable identity for them. Demo-mode results never count.
 
 Completed placements are stored in venue state and ratings are rebuilt from the event history. This makes finishing-order corrections and restoring a player reversible without applying a result twice. Resetting a tournament starts a new event but retains the venue's rating history.
 
