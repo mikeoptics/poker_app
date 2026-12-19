@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { getTdSession } from '#lib/server/td-auth.js';
 import { readVenue, writeVenue } from '#lib/server/database.js';
-import { calculateSkillRatingsFromEvents } from '#lib/server/trueskill.js';
+import { calculateSkillRatingsFromEvents, rankPlayersByPoints } from '#lib/server/trueskill.js';
 
 const REDTOOTH_VENUE_SEARCH_URL = 'https://www.redtoothpoker.com/venues/find_ajax/';
 
@@ -439,6 +439,7 @@ async function importRedtoothPlayerHistory(session, membershipId) {
 	}
 	const activeSeasons = seasonActivity.filter((item) => item.participated);
 	const importedEvents = [];
+	const graphCache = new Map();
 	for (const item of activeSeasons) {
 		const weeksResponse = await redtoothDirectorRequest(REDTOOTH_WEEKS_URL, session.cookie, {
 			season: String(item.season), yearid: String(item.yearId), dataType: 'html'
@@ -453,10 +454,19 @@ async function importRedtoothPlayerHistory(session, membershipId) {
 				if (/loginTournamentDirector|name=["']password["']/i.test(html) && !/<select\b/i.test(html)) {
 					throw new Error('Redtooth TD session expired while importing historical results.');
 				}
-				const placements = parseDirectorWeekPlayers(html)
-					.filter((player) => player.position > 0)
-					.map((player) => ({ redtoothId: player.redtoothId, name: player.name, position: player.position }));
-				if (!placements.some((player) => player.redtoothId === Number(membershipId)) || placements.length < 2) return null;
+				const roster = parseDirectorWeekPlayers(html);
+				if (!roster.some((player) => player.redtoothId === Number(membershipId)) || roster.length < 2) return null;
+				const graphResults = await mapWithConcurrency(roster, 5, async (player) => {
+					const cacheKey = `${player.redtoothId}:${item.yearId}:${item.season}`;
+					if (!graphCache.has(cacheKey)) {
+						graphCache.set(cacheKey, fetchPlayerGraphData(player.redtoothId, item.season, item.yearId));
+					}
+					const graph = await graphCache.get(cacheKey);
+					const weekScore = graph.find((entry) => entry.weekNumber === week.weekNumber);
+					return { redtoothId: player.redtoothId, name: player.name, points: Number(weekScore?.points ?? 0) };
+				});
+				const placements = rankPlayersByPoints(graphResults);
+				if (placements.length < 2) return null;
 				return { event: {
 					eventId: `${item.yearId}-${item.season}-${week.gameId}`,
 					gameId: week.gameId,
@@ -465,6 +475,7 @@ async function importRedtoothPlayerHistory(session, membershipId) {
 					weekNumber: week.weekNumber,
 					dateLabel: week.dateLabel,
 					completedAt: item.yearId * 10000 + item.season * 100 + week.weekNumber,
+					rankingSource: 'Redtooth weekly points; tied scores share position',
 					placements
 				} };
 			} catch (error) {
