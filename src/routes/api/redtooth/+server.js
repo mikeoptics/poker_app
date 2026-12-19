@@ -510,6 +510,9 @@ export async function GET({ url, cookies }) {
 				fetchSeasonTable(Number(venueId), current.season, current.yearId)
 			]);
 			const leaguePlayer = leaguePlayers.find((player) => player.redtoothId === Number(membershipId));
+			const venueState = readVenue(venueId);
+			const skillRecord = venueState?.skillRatings?.[String(Number(membershipId))] ?? null;
+			const skillRating = skillRecord ? { rating: Math.max(0, Number(skillRecord.mu) - 3 * Number(skillRecord.sigma)), mu: Number(skillRecord.mu), sigma: Number(skillRecord.sigma), games: Number(skillRecord.games) || 0, provisional: Number(skillRecord.games) < 5 } : null;
 			const totalPoints = graphWeeks.reduce((total, week) => total + week.points, 0);
 			const scoringWeeks = graphWeeks.filter((week) => week.points > 0);
 			const bestWeek = graphWeeks.reduce((best, week) => week.points > best.points ? week : best, { weekNumber: null, points: 0 });
@@ -528,7 +531,8 @@ export async function GET({ url, cookies }) {
 					totalPoints,
 					bestWeekPoints: bestWeek.points,
 					bestWeekNumber: bestWeek.weekNumber,
-					leaguePosition: leaguePlayer?.position ?? null
+					leaguePosition: leaguePlayer?.position ?? null,
+					skillRating
 				},
 				weeks
 			});
