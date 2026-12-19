@@ -2331,13 +2331,13 @@ function startCasting() {
 						{:else}
 							<p class="home-standings-message">Waiting for league standings…</p>
 						{/if}
-					</section>
 					{#if skillStandings.length}
 						<section class="home-control-card home-skill-card">
-							<div class="home-standings-heading"><div><span class="home-eyebrow">STACKS SKILL</span><h2>Skill ratings</h2></div><span class="home-updated">TrueSkill · {skillStandings.length} players</span></div>
+							<div class="home-standings-heading"><div><span class="home-eyebrow">STACKS SKILL</span><h2>Skill ratings</h2></div><span class="home-updated">TrueSkill-based · {skillStandings.length} players</span></div>
 							<div class="home-standings-table-wrap"><table class="home-standings-table"><thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Rating</th><th scope="col">Games</th></tr></thead><tbody>{#each skillStandings.slice(0, 10) as row}<tr><td>{row.position}</td><td><span class="home-standing-name">{row.name}</span>{#if row.provisional}<span class="home-qualification">Provisional</span>{/if}</td><td class="home-standing-points">{Math.round(row.rating)}</td><td>{row.games}</td></tr>{/each}</tbody></table></div>
 						</section>
 					{/if}
+					</section>
 				</div>
 			</section>
 		{:else if activeTab === 'timer'}
