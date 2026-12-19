@@ -220,6 +220,7 @@
 	let appInstalled = $state(false);
 	let installStateChecked = $state(false);
 	let installGateComplete = $state(false);
+	let dontAskInstallAgain = $state(false);
 	let buyInAmount = $state(5);
 	let tournamentStarted = $state(false);
 	let keepScreenAwake = $state(true);
@@ -1960,6 +1961,9 @@ function startCasting() {
 
 	function confirmHomeScreenInstall() {
 		// iOS does not expose a reliable event confirming a Home Screen shortcut.
+		if (dontAskInstallAgain) {
+			window.localStorage.setItem(`stacks-skip-install-gate-${venueId}`, 'true');
+		}
 		installGateComplete = true;
 	}
 
@@ -1991,7 +1995,8 @@ function startCasting() {
 			installStatus = 'App installed.';
 		});
 		appInstalled = window.matchMedia('(display-mode: standalone)').matches || /** @type {Navigator & { standalone?: boolean }} */ (window.navigator).standalone === true;
-		installGateComplete = appInstalled;
+		dontAskInstallAgain = window.localStorage.getItem(`stacks-skip-install-gate-${venueId}`) === 'true';
+		installGateComplete = appInstalled || dontAskInstallAgain;
 		navigator.serviceWorker?.register('/service-worker.js').catch((error) => {
 			console.error('Service worker registration failed:', error);
 		});
@@ -2157,6 +2162,7 @@ function startCasting() {
 				<button class="install-gate-primary" type="button" onclick={installApp}>Show install instructions</button>
 				<button class="install-gate-secondary" type="button" onclick={confirmHomeScreenInstall}>I've installed it — continue</button>
 			{/if}
+			<label class="install-gate-skip-option"><input type="checkbox" bind:checked={dontAskInstallAgain} /> <span>Do not ask me again</span></label>
 			{#if installStatus}<p class="install-gate-status" role="status">{installStatus}</p>{/if}
 			<a class="install-gate-back" href="/" onclick={(event) => { event.preventDefault(); void logoutTd(); }}>Log out</a>
 		</section>
@@ -2860,6 +2866,8 @@ function startCasting() {
 	.install-gate-steps { display:grid; gap:12px; margin:24px 0; padding-left:22px; color:#c4cbd1; line-height:1.5; }
 	.install-gate-primary { width:100%; min-height:48px; margin-top:18px; padding:12px 18px; border:0; border-radius:9px; background:#98483D; color:#F1EEE9; font-weight:800; cursor:pointer; }
 	.install-gate-secondary { width:100%; min-height:44px; margin-top:10px; padding:10px 16px; border:1px solid #444247; border-radius:9px; background:transparent; color:#c4cbd1; font-weight:700; cursor:pointer; }
+	.install-gate-skip-option { display:flex; align-items:center; justify-content:center; gap:9px; margin:16px 0 4px; color:#AAA5A0; font-size:12px; cursor:pointer; }
+	.install-gate-skip-option input { width:16px; height:16px; margin:0; accent-color:#98483D; }
 	.install-gate-status { color:#98483D; font-size:.9rem; line-height:1.5; }
 	.install-gate-back { display:block; margin-top:24px; color:#706D70; font-size:.85rem; text-align:center; text-decoration:none; }
 	:global(*) {
