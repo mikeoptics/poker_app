@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { getTdSession } from '#lib/server/td-auth.js';
 import { readVenue, writeVenue } from '#lib/server/database.js';
+import { refreshSkillRatings } from '#lib/server/trueskill.js';
 
 const REDTOOTH_VENUE_SEARCH_URL = 'https://www.redtoothpoker.com/venues/find_ajax/';
 
@@ -511,6 +512,10 @@ export async function GET({ url, cookies }) {
 			]);
 			const leaguePlayer = leaguePlayers.find((player) => player.redtoothId === Number(membershipId));
 			const venueState = readVenue(venueId);
+			if (venueState && (!Array.isArray(venueState.skillHistory) || !venueState.skillRatings || typeof venueState.skillRatings !== 'object')) {
+				refreshSkillRatings(venueState, venueId);
+				writeVenue(venueId, venueState);
+			}
 			const skillRecord = venueState?.skillRatings?.[String(Number(membershipId))] ?? null;
 			const skillRating = skillRecord ? { rating: Math.max(0, Number(skillRecord.mu) - 3 * Number(skillRecord.sigma)), mu: Number(skillRecord.mu), sigma: Number(skillRecord.sigma), games: Number(skillRecord.games) || 0, provisional: Number(skillRecord.games) < 5 } : null;
 			const totalPoints = graphWeeks.reduce((total, week) => total + week.points, 0);
