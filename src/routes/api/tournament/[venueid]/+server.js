@@ -464,9 +464,9 @@ export async function POST({ params, request, cookies }) {
 					player.eliminatedAt = null;
 				}
 				recalculateRedtoothResults(s);
+				refreshSkillRatings(s, params.venueid);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
-				refreshSkillRatings(s, params.venueid);
 				return json({ ok: true, player, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], skillStandings: getSkillStandings(s), eliminationEvent: s.eliminationEvent ?? null, updatedAt: s.updatedAt });
 			}
 			if (action === 'addPlayer') {
@@ -545,9 +545,9 @@ export async function POST({ params, request, cookies }) {
 					const seated = remainingActive.filter((/** @type {any} */ item) => Number(item.table) === table).sort((/** @type {any} */ a, /** @type {any} */ b) => Number(a.seat) - Number(b.seat));
 					seated.forEach((/** @type {any} */ item, /** @type {number} */ index) => { item.seat = index + 1; });
 				}
+				refreshSkillRatings(s, params.venueid);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
-				refreshSkillRatings(s, params.venueid);
 				return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], skillStandings: getSkillStandings(s), updatedAt: s.updatedAt });
 			}
 			if (action === 'setPlayerPaid' || action === 'renamePlayer' || action === 'adjustPlayerEntry') {
