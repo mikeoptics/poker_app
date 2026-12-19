@@ -72,7 +72,7 @@
 			<article class="stat-card"><span>BEST WEEK</span><strong>{profile.bestWeekPoints}</strong></article>
 			<article class="stat-card"><span>BEST WEEK NUMBER</span><strong>{profile.bestWeekNumber ? `#${profile.bestWeekNumber}` : '—'}</strong></article>
 			<article class="stat-card"><span>LEAGUE POSITION</span><strong>{profile.leaguePosition ? `#${profile.leaguePosition}` : '—'}</strong></article>
-			<article class="stat-card"><span>STACKS SKILL RATING</span><strong>{profile.skillRating ? Math.round(profile.skillRating.rating) : '—'}</strong><small>{profile.skillRating ? `${profile.skillRating.games} tournaments${profile.skillRating.provisional ? ' · provisional' : ''}` : 'Not rated yet'}</small></article>
+			<article class="stat-card"><span>STACKS SKILL RATING</span><strong>{profile.skillRating ? Math.round(profile.skillRating.rating) : '—'}</strong><small>{profile.skillRating ? `${profile.skillRating.games} tournaments${profile.skillRating.provisional ? ' · provisional' : ''}` : (profile.skillImportStatus ?? 'No imported results')}</small></article>
 		</section>
 
 		<section class="results-card">
