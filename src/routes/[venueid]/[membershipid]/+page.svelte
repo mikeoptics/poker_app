@@ -175,7 +175,7 @@
 	.stat-card span { color:#858087; font-size:9px; font-weight:750; letter-spacing:.1em; }
 	.stat-card strong { color:#F1EEE9; font-size:26px; font-weight:650; font-variant-numeric:tabular-nums; }
 	.stat-card small { color:#858087; font-size:10px; }
-	.skill-import-button { align-self:flex-start; min-height:30px; padding:0 9px; border:1px solid #65443f; border-radius:5px; background:#302629; color:#E0B1A6; font:600 10px inherit; cursor:pointer; }
+	.skill-import-button { align-self:flex-start; min-height:30px; padding:0 9px; border:1px solid #65443f; border-radius:5px; background:#302629; color:#E0B1A6; font-family:inherit; font-size:10px; font-weight:600; cursor:pointer; }
 	.skill-import-button:disabled { opacity:.55; cursor:wait; }
 	.skill-import-message { line-height:1.4; }
 	.results-card { margin-top:16px; padding:20px; }
