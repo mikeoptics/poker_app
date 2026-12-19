@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { refreshSkillRatings, getSkillStandings } from './trueskill.js';
+
+function completed(players, id = 'venue-1-event-1') {
+	const state = {
+		tournamentId: id,
+		players: players.map((player, index) => ({
+			id: index + 1, name: player.name, redtoothId: player.id,
+			guest: Boolean(player.guest), eliminated: true,
+			eliminationPosition: player.position
+		})),
+		redtoothWeek: { gameId: 100 }
+	};
+	refreshSkillRatings(state, 1);
+	return state;
+}
+
+test('new players begin provisional with zero conservative rating', () => {
+	const state = completed([{ id: 101, name: 'A', position: 1 }, { id: 102, name: 'B', position: 2 }]);
+	const rows = getSkillStandings(state);
+	assert.equal(rows.length, 2);
+	assert.ok(rows.every((row) => row.provisional));
+	assert.ok(rows.every((row) => row.rating >= 0));
+});
+
+test('a winner gains skill estimate relative to the lower finisher', () => {
+	const state = completed([{ id: 101, name: 'A', position: 1 }, { id: 102, name: 'B', position: 2 }]);
+	const a = state.skillRatings['101'];
+	const b = state.skillRatings['102'];
+	assert.ok(a.mu > 25);
+	assert.ok(b.mu < 25);
+	assert.ok(a.sigma < 25 / 3);
+	assert.ok(b.sigma < 25 / 3);
+});
+
+test('ties are not arbitrarily ordered against each other', () => {
+	const state = completed([
+		{ id: 101, name: 'A', position: 1 },
+		{ id: 102, name: 'B', position: 1 },
+		{ id: 103, name: 'C', position: 3 }
+	]);
+	assert.equal(state.skillRatings['101'].mu, state.skillRatings['102'].mu);
+	assert.equal(state.skillRatings['101'].sigma, state.skillRatings['102'].sigma);
+});
+
+test('guest and unlinked players are excluded', () => {
+	const state = completed([
+		{ id: 101, name: 'A', position: 1 },
+		{ id: 102, name: 'Guest', position: 2, guest: true },
+		{ id: null, name: 'Unlinked', position: 3 }
+	]);
+	assert.deepEqual(Object.keys(state.skillRatings), []);
+});
+
+test('reprocessing the same completed tournament is idempotent', () => {
+	const state = completed([{ id: 101, name: 'A', position: 1 }, { id: 102, name: 'B', position: 2 }]);
+	const first = JSON.stringify(state.skillRatings);
+	refreshSkillRatings(state, 1);
+	assert.equal(JSON.stringify(state.skillRatings), first);
+	assert.equal(state.skillHistory.length, 1);
+});
+
+test('restoring a player removes the unfinished result from ratings', () => {
+	const state = completed([{ id: 101, name: 'A', position: 1 }, { id: 102, name: 'B', position: 2 }]);
+	state.players[0].eliminated = false;
+	refreshSkillRatings(state, 1);
+	assert.equal(state.skillHistory.length, 0);
+	assert.deepEqual(Object.keys(state.skillRatings), []);
+});
