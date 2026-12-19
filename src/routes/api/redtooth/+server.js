@@ -302,21 +302,41 @@ async function redtoothDirectorRequest(url, cookie, body) {
 
 function parseDirectorWeeks(html) {
 	const weeks = [];
-	for (const row of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+	for (const row of html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)) {
 		const rowHtml = row[1] ?? '';
-		const cells = [...rowHtml.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((cell) => cleanText(cell[1]));
+		const cells = [...rowHtml.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map((cell) => cleanText(cell[1]));
 		if (cells.length < 2) continue;
-		const weekNumber = Number(cells[0].match(/\d+/)?.[0] ?? 0);
+		const weekNumber = Number(cells[0].match(/\\d+/)?.[0] ?? 0);
 		if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 20) continue;
-		const link = rowHtml.match(/href=["'][^"']*editscores\/(\d+)/i);
+		const link = rowHtml.match(/href=["'][^"']*editscores\\/(\\d+)/i);
 		const gameId = link ? Number(link[1]) : null;
-		const actionText = cleanText(rowHtml.match(/<a\b[^>]*editscores[^>]*>([\s\S]*?)<\/a>/i)?.[1] ?? '');
-		const rowText = cleanText(rowHtml);
-		const explicitlySubmitted = /\b(submitted|complete|completed|view)\b/i.test(rowText) && !/\b(edit)\b/i.test(actionText);
-		if (explicitlySubmitted || !gameId) continue;
-		weeks.push({ weekNumber, dateLabel: cells[1], gameId, label: `Week ${weekNumber} · ${cells[1]}`, statusLabel: 'Available to record' });
+		if (!gameId) continue;
+		weeks.push({ weekNumber, dateLabel: cells[1], gameId, label: `Week ${weekNumber} · ${cells[1]}` });
 	}
 	return weeks.sort((a, b) => a.weekNumber - b.weekNumber);
+}
+
+function parseDirectorWeekPlayers(html) {
+	const players = [];
+	for (const row of html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)) {
+		const rowHtml = row[1] ?? '';
+		const select = rowHtml.match(/<select\\b([^>]*)>([\\s\\S]*?)<\\/select>/i);
+		if (!select) continue;
+		const attributes = select[1] ?? '';
+		const idMatch = attributes.match(/(?:name|id|data-player-id|data-playerid)=["'][^"']*?(\\d{3,})[^"']*["']/i);
+		if (!idMatch) continue;
+		const redtoothId = Number(idMatch[1]);
+		if (!Number.isSafeInteger(redtoothId) || redtoothId <= 0) continue;
+		const selectedOption = [...(select[2] ?? '').matchAll(/<option\\b([^>]*)>([\\s\\S]*?)<\\/option>/gi)]
+			.find((option) => /\\bselected(?:\\s*=|\\s|$)/i.test(option[1] ?? ''));
+		const selectedAttributes = selectedOption?.[1] ?? '';
+		const position = Number(selectedAttributes.match(/\\bvalue=["']?(\\d+)/i)?.[1] ?? 0);
+		const cells = [...rowHtml.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)]
+			.map((cell) => cleanText(cell[1].replace(/<select\\b[\\s\\S]*?<\\/select>/gi, '')));
+		const name = cells.find((cell) => cell && !/^\\d+$/.test(cell)) ?? `Player ${redtoothId}`;
+		players.push({ redtoothId, name, position: Number.isInteger(position) && position > 0 ? position : 0 });
+	}
+	return players;
 }
 
 async function getDirectorWeeks(session) {
@@ -326,24 +346,17 @@ async function getDirectorWeeks(session) {
 	if (/Sorry Season Is No Longer Available/i.test(html)) throw new Error('The current Redtooth season is no longer available.');
 	const listedWeeks = parseDirectorWeeks(html);
 	const weeks = [];
+	const recordedWeeks = [];
 	for (const week of listedWeeks) {
 		const editResponse = await redtoothDirectorRequest(REDTOOTH_EDIT_URL + week.gameId, session.cookie);
 		const editHtml = await editResponse.text();
-		if (/loginTournamentDirector|name=["']password["']/i.test(editHtml) && !/<select\b/i.test(editHtml)) throw new Error('Redtooth session expired while checking weekly scores.');
-		let hasRecordedPositions = false;
-		for (const select of editHtml.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/gi)) {
-			const selectAttributes = select[1] ?? '';
-			if (!/\d{3,}/.test(selectAttributes)) continue;
-			for (const option of (select[2] ?? '').matchAll(/<option\b([^>]*)>/gi)) {
-				const attributes = option[1] ?? '';
-				if (!/\bselected(?:\s*=|\s|$)/i.test(attributes)) continue;
-				const value = Number(attributes.match(/\bvalue=["']?(\d+)/i)?.[1] ?? 0);
-				if (value > 0) hasRecordedPositions = true;
-			}
-		}
-		if (!hasRecordedPositions) weeks.push(week);
+		if (/loginTournamentDirector|name=["']password["']/i.test(editHtml) && !/<select\\b/i.test(editHtml)) throw new Error('Redtooth session expired while checking weekly scores.');
+		const players = parseDirectorWeekPlayers(editHtml);
+		const hasRecordedPositions = players.some((player) => player.position > 0);
+		if (hasRecordedPositions) recordedWeeks.push({ ...week, statusLabel: 'Recorded · edit placements', players });
+		else weeks.push({ ...week, statusLabel: 'Available to record' });
 	}
-	return { season: current.season, yearId: current.yearId, weeks };
+	return { season: current.season, yearId: current.yearId, weeks, recordedWeeks };
 }
 
 async function submitDirectorResults(session, gameId, results) {
@@ -471,6 +484,14 @@ export async function POST({ request, cookies }) {
 	if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
 	try {
 		const body = await request.json();
+		if (body?.mode === 'edit') {
+			const gameId = Number(body.gameId);
+			const { recordedWeeks } = await getDirectorWeeks(session);
+			if (!recordedWeeks.some((week) => week.gameId === gameId))
+				return json({ ok: false, error: 'Only recorded weeks in the current Redtooth season can be edited.' }, { status: 409 });
+			const result = await submitDirectorResults(session, gameId, body.results);
+			return json({ ok: true, ...result, updatedAt: Date.now() });
+		}
 		if (body?.mode !== 'submit') return json({ ok: false, error: 'Unsupported Redtooth action.' }, { status: 400 });
 		const venueState = readVenue(session.venueId);
 		if (venueState?.redtoothWeek?.demoMode) return json({ ok: false, error: 'Demo mode games cannot be submitted to the Redtooth league.' }, { status: 409 });
