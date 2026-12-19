@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateSkillRatingsFromEvents } from './trueskill.js';
+import { calculateSkillRatingsFromEvents, rankPlayersByPoints } from './trueskill.js';
 
 function event(id, placements, index = 1) {
 	return { eventId: String(id), yearId: 20, season: 4, weekNumber: index, completedAt: 200000 + index, placements };
@@ -65,4 +65,24 @@ test('empty Redtooth import produces no ratings', () => {
 	const { ratings, standings } = calculateSkillRatingsFromEvents([]);
 	assert.deepEqual(ratings, {});
 	assert.deepEqual(standings, []);
+});
+
+test('equal weekly points share a competition rank, including joint ninth', () => {
+	const players = Array.from({ length: 12 }, (_, index) => ({
+		redtoothId: index + 1,
+		name: `Player ${index + 1}`,
+		points: [100, 80, 70, 60, 50, 40, 30, 20, 10, 10, 10, 0][index]
+	}));
+	const ranked = rankPlayersByPoints(players);
+	assert.deepEqual(ranked.filter((player) => player.points === 10).map((player) => player.position), [9, 9, 9]);
+	assert.equal(ranked.find((player) => player.points === 0).position, 12);
+});
+
+test('all equal scores share first place', () => {
+	const ranked = rankPlayersByPoints([
+		{ redtoothId: 1, points: 10 },
+		{ redtoothId: 2, points: 10 },
+		{ redtoothId: 3, points: 10 }
+	]);
+	assert.deepEqual(ranked.map((player) => player.position), [1, 1, 1]);
 });
