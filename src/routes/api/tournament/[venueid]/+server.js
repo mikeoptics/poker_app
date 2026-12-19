@@ -287,6 +287,15 @@ export async function GET({ params, url, cookies }) {
 			}
 			const eliminationMigrationChanged = ensureEliminationTimestamps(s);
 			if (eliminationMigrationChanged) await persist(params.venueid, s);
+			// One-time migration for venues that already had a tournament in progress
+			// before STACKS skill ratings were introduced. A completed current game is
+			// rated once; subsequent reads preserve the stored history.
+			const skillMigrationNeeded = !s.tournamentId || !Array.isArray(s.skillHistory) ||
+				!s.skillRatings || typeof s.skillRatings !== 'object' || Array.isArray(s.skillRatings);
+			if (skillMigrationNeeded) {
+				refreshSkillRatings(s, params.venueid);
+				await persist(params.venueid, s);
+			}
 			if (s?.running && Array.isArray(s.levels) && s.levels.length) {
 				const now = Date.now();
 				ensureTimerAnchor(s, now);
