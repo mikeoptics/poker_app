@@ -87,13 +87,8 @@
 							{#each weeks as week}
 								<tr>
 									<td>Week {week.weekNumber}</td>
-									<td>{week.dateLabel}</td>
-									<td>{week.position > 0 ? `#${week.position}` : '—'}</td>
-									<td>
-										{#if week.position > 0}
-											<div class="performance-track"><span style={`width:${Math.max(8, 100 - ((week.position - 1) / maxPosition) * 100)}%`}></span></div>
-										{:else}<span class="not-placed">No placing recorded</span>{/if}
-									</td>
+									<td>{week.points}</td>
+									<td><div class="performance-track"><span style={`width:${Math.max(0, (week.points / maxPoints) * 100)}%`}></span></div></td>
 								</tr>
 							{/each}
 						</tbody>
