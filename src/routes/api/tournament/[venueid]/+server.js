@@ -749,6 +749,7 @@ export async function POST({ params, request, cookies }) {
 			}
 			if (action === 'clearPlayers') {
 				if (!s || !Array.isArray(s.players)) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
+				s.tournamentId = `${params.venueid}-${Date.now()}`;
 				s.players = [];
 				s.nextPlayerId = 1;
 				s.eliminationEvent = null;
