@@ -10,8 +10,8 @@
 	let loading = $state(true);
 	let error = $state('');
 
-	const completedWeeks = $derived(weeks.filter((week) => Number(week.position) > 0));
-	const maxPosition = $derived(Math.max(1, ...completedWeeks.map((week) => Number(week.position))));
+	const scoredWeeks = $derived(weeks.filter((week) => Number(week.points) > 0));
+	const maxPoints = $derived(Math.max(1, ...weeks.map((week) => Number(week.points) || 0)));
 
 	onMount(async () => {
 		// Read the dynamic route parameter directly when the page mounts. This
@@ -23,7 +23,7 @@
 			return;
 		}
 		try {
-			const response = await fetch(`/api/redtooth?mode=player&membershipId=${encodeURIComponent(requestedMembershipId)}`, { cache: 'no-store' });
+			const response = await fetch(`/api/redtooth?mode=player&membershipId=${encodeURIComponent(requestedMembershipId)}&venueId=${encodeURIComponent(String(data.venueId ?? ''))}`, { cache: 'no-store' });
 			const result = await response.json();
 			if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to load this player’s season performance.');
 			profile = result.player;
@@ -67,22 +67,22 @@
 		</section>
 
 		<section class="stat-grid" aria-label="Season summary">
-			<article class="stat-card"><span>WEEKS PLAYED</span><strong>{profile.weeksPlayed}</strong></article>
-			<article class="stat-card"><span>WINS</span><strong>{profile.wins}</strong></article>
-			<article class="stat-card"><span>PODIUMS</span><strong>{profile.podiums}</strong></article>
-			<article class="stat-card"><span>BEST FINISH</span><strong>{profile.bestFinish ? `#${profile.bestFinish}` : '—'}</strong></article>
-			<article class="stat-card"><span>AVERAGE FINISH</span><strong>{profile.averageFinish ?? '—'}</strong></article>
+			<article class="stat-card"><span>WEEKS SCORED</span><strong>{profile.weeksPlayed}</strong></article>
+			<article class="stat-card"><span>TOTAL POINTS</span><strong>{profile.totalPoints}</strong></article>
+			<article class="stat-card"><span>BEST WEEK</span><strong>{profile.bestWeekPoints}</strong></article>
+			<article class="stat-card"><span>BEST WEEK NUMBER</span><strong>{profile.bestWeekNumber ? `#${profile.bestWeekNumber}` : '—'}</strong></article>
+			<article class="stat-card"><span>LEAGUE POSITION</span><strong>{profile.leaguePosition ? `#${profile.leaguePosition}` : '—'}</strong></article>
 		</section>
 
 		<section class="results-card">
 			<div class="section-heading">
-				<div><div class="eyebrow">SEASON HISTORY</div><h2>Weekly performance</h2></div>
-				<div class="result-count">{completedWeeks.length} recorded {completedWeeks.length === 1 ? 'result' : 'results'}</div>
+				<div><div class="eyebrow">SEASON HISTORY</div><h2>Weekly league points</h2></div>
+				<div class="result-count">{scoredWeeks.length} scoring {scoredWeeks.length === 1 ? 'week' : 'weeks'}</div>
 			</div>
 			{#if weeks.length}
 				<div class="results-table-wrap">
 					<table>
-						<thead><tr><th>WEEK</th><th>DATE</th><th>FINISH</th><th>PERFORMANCE</th></tr></thead>
+						<thead><tr><th>WEEK</th><th>POINTS</th><th>PERFORMANCE</th></tr></thead>
 						<tbody>
 							{#each weeks as week}
 								<tr>
@@ -100,7 +100,7 @@
 					</table>
 				</div>
 			{:else}
-				<p class="empty-state">No recorded results for this player in the current season.</p>
+				<p class="empty-state">No weekly graph data was returned for this player in the current season.</p>
 			{/if}
 		</section>
 	{/if}
