@@ -3990,7 +3990,7 @@ function startCasting() {
 	/* Give the desktop action toolbar a consistent inset from the viewport edge. */
 	.header {
 		box-sizing: border-box;
-		padding: 0 18px 12px;
+		padding: 16px 18px 12px;
 	}
 	@media (max-width: 700px) {
 		.header {
