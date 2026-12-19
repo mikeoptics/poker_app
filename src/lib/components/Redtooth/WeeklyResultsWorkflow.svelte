@@ -7,6 +7,7 @@
 		players = [],
 		payouts = [],
 		selectedWeek = null,
+		startInHistoryMode = false,
 		onSelectWeek = () => {},
 		onClose = () => {}
 	} = $props();
@@ -42,7 +43,9 @@
 
 	onMount(async () => {
 		try {
-			if (selectedWeek) {
+			if (startInHistoryMode) {
+				editingWeek = true;
+			} else if (selectedWeek) {
 				selected = selectedWeek;
 				if (selectedWeek.submittedAt) submitStatus = 'Results were already submitted to Redtooth.';
 			}
