@@ -79,19 +79,20 @@
 
 		<section class="results-card">
 			<div class="section-heading">
-				<div><div class="eyebrow">REDTOOTH TOURNAMENT HISTORY</div><h2>Finishing positions</h2></div>
+				<div><div class="eyebrow">INFERRED FROM REDTOOTH POINTS</div><h2>Tournament finishes</h2></div>
 				<div class="result-count">{historicalResults.length} recorded {historicalResults.length === 1 ? 'tournament' : 'tournaments'}</div>
 			</div>
 			{#if historicalResults.length}
 				<div class="results-table-wrap">
 					<table>
-						<thead><tr><th>SEASON</th><th>WEEK</th><th>FINISH</th><th>PLAYERS</th></tr></thead>
+						<thead><tr><th>SEASON</th><th>WEEK</th><th>POINTS</th><th>INFERRED FINISH</th><th>PLAYERS</th></tr></thead>
 						<tbody>
 							{#each historicalResults as result (result.eventId)}
 								<tr>
 									<td>Year {result.yearId} · Season {result.season}</td>
 									<td>Week {result.weekNumber}</td>
-									<td>#{result.position}</td>
+									<td>{result.points}</td>
+									<td>#{result.position}{result.tied ? ' (joint)' : ''}</td>
 									<td>{result.fieldSize}</td>
 								</tr>
 							{/each}
@@ -99,7 +100,7 @@
 					</table>
 				</div>
 			{:else}
-				<p class="empty-state">{profile.skillImportStatus}. Historical finishing positions will appear here once Redtooth's recorded score pages have been imported.</p>
+				<p class="empty-state">{profile.skillImportStatus}. Inferred finishes are calculated by ranking every player's weekly points. Equal scores receive the same position.</p>
 			{/if}
 		</section>
 
