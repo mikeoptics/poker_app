@@ -3,8 +3,8 @@
  *
  * Each player's skill is a Gaussian distribution (mu, sigma). We use the
  * standard TrueSkill 1v1 truncated-Gaussian update on adjacent finishing
- * positions, with forward/reverse sweeps to approximate a multi-player
- * ranking factor graph. The conservative public score is mu - 3*sigma.
+ * positions, by applying adjacent-rank factors symmetrically to pre-match
+ * beliefs, approximating a multi-player ranking factor graph. The conservative public score is mu - 3*sigma.
  *
  * Redtooth membership IDs are the stable identity key. Guests and unlinked
  * players are deliberately excluded rather than guessed from display names.
