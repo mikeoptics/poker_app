@@ -99,7 +99,7 @@
 					</table>
 				</div>
 			{:else}
-				<p class="empty-state">{profile.skillImportStatus}. Inferred finishes are calculated by ranking every player's weekly points. Equal scores receive the same position.</p>
+				<p class="empty-state">No scored weeks were returned for this player.</p>
 			{/if}
 		</section>
 
