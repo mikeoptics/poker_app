@@ -65,15 +65,35 @@ function applyMatch(ratings, placements, playedAt) {
 	}
 	if (groups.length < 2) return;
 
-	// Adjacent finishing groups are the ranking factors in the multi-player
-	// approximation. Tied players are not compared against one another.
-	for (let sweep = 0; sweep < 2; sweep++) {
-		const ordered = sweep === 0 ? groups : [...groups].reverse();
-		for (let index = 0; index < ordered.length - 1; index++) {
-			const higher = ordered[index].players;
-			const lower = ordered[index + 1].players;
-			for (const winner of higher) for (const loser of lower) updateWinnerLoser(winner.rating, loser.rating);
+	// Adjacent finishing groups are the ranking factors in this multi-player
+	// approximation. Apply each factor once from the pre-match beliefs so tied
+	// players receive symmetric updates and evidence is not double-counted.
+	const changes = new Map();
+	const accumulate = (rating, muDelta, varianceDelta) => {
+		const current = changes.get(rating.redtoothId) ?? { mu: 0, variance: 0 };
+		current.mu += muDelta;
+		current.variance += varianceDelta;
+		changes.set(rating.redtoothId, current);
+	};
+	for (let index = 0; index < groups.length - 1; index++) {
+		for (const winner of groups[index].players) {
+			for (const loser of groups[index + 1].players) {
+				const a = winner.rating, b = loser.rating;
+				const c = Math.sqrt(a.sigma ** 2 + b.sigma ** 2 + 2 * BETA ** 2);
+				const t = (a.mu - b.mu) / c;
+				const v = normalPdf(t) / Math.max(1e-12, normalCdf(t));
+				const w = v * (v + t);
+				const aVariance = a.sigma ** 2, bVariance = b.sigma ** 2;
+				accumulate(a, (aVariance / c) * v, -(aVariance ** 2 / (c * c)) * w);
+				accumulate(b, -(bVariance / c) * v, -(bVariance ** 2 / (c * c)) * w);
+			}
 		}
+	}
+	for (const group of groups) for (const item of group.players) {
+		const change = changes.get(item.rating.redtoothId);
+		if (!change) continue;
+		item.rating.mu += change.mu;
+		item.rating.sigma = Math.max(MIN_SIGMA, Math.sqrt(Math.max(MIN_SIGMA ** 2, item.rating.sigma ** 2 + change.variance)));
 	}
 	for (const group of groups) {
 		for (const item of group.players) {
@@ -102,13 +122,17 @@ export function refreshSkillRatings(state, venueId) {
 	} else {
 		const eliminated = [...(state.players ?? [])].filter((player) => player.eliminated)
 			.sort((a, b) => Number(b.eliminatedAt) - Number(a.eliminatedAt));
-		const ordered = eliminated
-			.filter((player) => !player.guest && Number.isSafeInteger(Number(player.redtoothId)) && Number(player.redtoothId) > 0)
-			.map((player, index) => ({
+		const ordered = eliminated.reduce((items, player, index) => {
+			const previous = items[index - 1];
+			const tied = previous && Number(previous.eliminatedAt) === Number(player.eliminatedAt);
+			items.push({
 				redtoothId: Number(player.redtoothId),
 				name: String(player.name ?? 'Player'),
-				position: index + 1
-			}))
+				position: tied ? previous.position : index + 1,
+				eliminatedAt: Number(player.eliminatedAt)
+			});
+			return items;
+		}, []).filter((player) => !player.guest && Number.isSafeInteger(player.redtoothId) && player.redtoothId > 0)
 			.filter((player) => Number.isInteger(player.position) && player.position > 0)
 			.sort((a, b) => a.position - b.position);
 		const unique = new Map();
