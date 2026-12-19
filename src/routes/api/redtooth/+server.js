@@ -238,6 +238,7 @@ async function fetchPlayerGraphData(punterId, season, yearId) {
 			'User-Agent': 'Mozilla/5.0',
 			'X-Requested-With': 'XMLHttpRequest'
 		},
+		signal: AbortSignal.timeout(15000),
 		body: new URLSearchParams({
 			punterid: String(punterId),
 			season: String(season),
@@ -596,6 +597,7 @@ export async function GET({ url, cookies }) {
 			const leaguePlayer = leaguePlayers.find((player) => player.redtoothId === Number(membershipId));
 			const venueState = readVenue(venueId);
 			let skillImport = venueState?.redtoothSkillImport ?? null;
+			let skillImportError = '';
 			const tdSession = getTdSession(cookies);
 			const cachedMemberships = Array.isArray(skillImport?.importedMembershipIds) ? skillImport.importedMembershipIds : [];
 			const importIsStale = !skillImport?.importedAt || Date.now() - Number(skillImport.importedAt) > 24 * 60 * 60 * 1000;
@@ -616,6 +618,7 @@ export async function GET({ url, cookies }) {
 					skillImport = venueState.redtoothSkillImport;
 					writeVenue(venueId, venueState);
 				} catch (importError) {
+					skillImportError = importError instanceof Error ? importError.message : 'Unable to import Redtooth history.';
 					console.error('Redtooth historical skill import failed:', importError);
 				}
 			}
@@ -627,9 +630,15 @@ export async function GET({ url, cookies }) {
 				games: Number(skillRecord.games) || 0,
 				provisional: Number(skillRecord.games) < 5
 			} : null;
-			const skillImportStatus = cachedMemberships.includes(Number(membershipId)) || tdSession
-				? (skillRating ? 'Imported from Redtooth historical finishing positions' : 'No historical finishing positions found')
-				: 'Tournament Director login required to import historical results';
+			const skillImportStatus = skillRating
+				? 'Imported from Redtooth historical finishing positions'
+				: skillImportError
+					? `Historical import failed: ${skillImportError}`
+					: cachedMemberships.includes(Number(membershipId))
+						? 'No historical finishing positions found'
+						: tdSession && String(tdSession.venueId) !== String(venueId)
+							? 'Log in as Tournament Director for this venue to import history'
+							: 'Tournament Director login required to import historical results';
 			const totalPoints = graphWeeks.reduce((total, week) => total + week.points, 0);
 			const scoringWeeks = graphWeeks.filter((week) => week.points > 0);
 			const bestWeek = graphWeeks.reduce((best, week) => week.points > best.points ? week : best, { weekNumber: null, points: 0 });
