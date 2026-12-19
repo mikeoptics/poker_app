@@ -166,6 +166,7 @@
 	let redtoothFetchedAt = $state(null);
 	/** Standings returned by the same public tournament endpoint used by the TV display. */
 	let dashboardStandings = $state([]);
+	let skillStandings = $state([]);
 
 	// Add-player Redtooth autocomplete
 	/** @type {RedtoothRow[]} */
@@ -1705,6 +1706,7 @@ let showHistoricalLeagueEditor = $state(false);
 		tournamentStarted = Boolean(state.tournamentStarted || state.running || players.some((player) => player.eliminated));
 		mixedGames = Boolean(state.mixedGames);
 		if (Array.isArray(state.redtoothPlayers)) redtoothPlayers = state.redtoothWeek?.demoMode ? [] : state.redtoothPlayers;
+		skillStandings = Object.values(state.skillRatings ?? {}).map((rating) => ({ ...rating, rating: Math.max(0, Number(rating.mu) - 3 * Number(rating.sigma)), provisional: Number(rating.games) < 5 })).sort((a, b) => b.rating - a.rating).map((row, index) => ({ ...row, position: index + 1 }));
 		eliminationEvent = state.eliminationEvent ?? null;
 		// Treat the event already stored at page load as historical; never replay it after refresh.
 		lastPlayedEliminationEventId = eliminationEvent?.id ?? '';
@@ -2328,6 +2330,12 @@ function startCasting() {
 							<p class="home-standings-message">Waiting for league standings…</p>
 						{/if}
 					</section>
+					{#if skillStandings.length}
+						<section class="home-control-card home-skill-card">
+							<div class="home-standings-heading"><div><span class="home-eyebrow">STACKS SKILL</span><h2>Skill ratings</h2></div><span class="home-updated">TrueSkill · {skillStandings.length} players</span></div>
+							<div class="home-standings-table-wrap"><table class="home-standings-table"><thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Rating</th><th scope="col">Games</th></tr></thead><tbody>{#each skillStandings.slice(0, 10) as row}<tr><td>{row.position}</td><td><span class="home-standing-name">{row.name}</span>{#if row.provisional}<span class="home-qualification">Provisional</span>{/if}</td><td class="home-standing-points">{Math.round(row.rating)}</td><td>{row.games}</td></tr>{/each}</tbody></table></div>
+						</section>
+					{/if}
 				</div>
 			</section>
 		{:else if activeTab === 'timer'}
