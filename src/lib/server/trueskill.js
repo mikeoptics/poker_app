@@ -89,65 +89,6 @@ function applyMatch(ratings, placements, playedAt) {
 	}
 }
 
-/**
- * Rebuild ratings from the venue's completed tournament history. Rebuilding
- * makes late placement corrections and restored players safe and repeatable.
- * Mutates state and returns the sorted leaderboard.
- * @param {any} state
- * @param {string|number} venueId
- */
-export function refreshSkillRatings(state, venueId) {
-	state.skillHistory = Array.isArray(state.skillHistory) ? state.skillHistory : [];
-	state.skillRatings = state.skillRatings && typeof state.skillRatings === 'object' ? state.skillRatings : {};
-	state.tournamentId = String(state.tournamentId || `${venueId}-${Date.now()}`);
-
-	const players = Array.isArray(state.players) ? state.players : [];
-	const activePlayers = players.filter((player) => !player.eliminated);
-	const tournamentHasStarted = Boolean(state.tournamentStarted || state.running || players.some((player) => player.eliminated));
-	const completed = players.length >= 2 && (activePlayers.length === 0 || (activePlayers.length === 1 && tournamentHasStarted));
-	const currentEventIndex = state.skillHistory.findIndex((event) => event.tournamentId === state.tournamentId);
-	if (state.redtoothWeek?.demoMode || !completed) {
-		if (currentEventIndex >= 0) state.skillHistory.splice(currentEventIndex, 1);
-	} else {
-		// STACKS keeps the champion active. The last remaining player is first;
-		// eliminations are then ordered newest-to-oldest for 2nd, 3rd, etc.
-		const eliminated = [...players].filter((player) => player.eliminated)
-			.sort((a, b) => Number(b.eliminatedAt) - Number(a.eliminatedAt));
-		const finishers = activePlayers.length === 1
-			? [{ ...activePlayers[0], position: 1 }, ...eliminated.map((player, index) => ({ ...player, position: index + 2 }))]
-			: eliminated.map((player, index) => ({ ...player, position: index + 1 }));
-		const ordered = finishers
-			.map((player) => ({
-				redtoothId: Number(player.redtoothId),
-				name: String(player.name ?? 'Player'),
-				position: Number(player.position),
-				eliminatedAt: Number(player.eliminatedAt)
-			}))
-			.filter((player) => !player.guest && Number.isSafeInteger(player.redtoothId) && player.redtoothId > 0)
-			.filter((player) => Number.isInteger(player.position) && player.position > 0);
-		const unique = new Map();
-		for (const player of ordered) if (!unique.has(player.redtoothId)) unique.set(player.redtoothId, player);
-		const placements = [...unique.values()];
-		if (placements.length >= 2) {
-			const event = {
-				tournamentId: state.tournamentId,
-				completedAt: Number(state.skillHistory[currentEventIndex]?.completedAt) || Number(state.completedAt) || Date.now(),
-				placements
-			};
-			if (currentEventIndex >= 0) state.skillHistory[currentEventIndex] = event;
-			else state.skillHistory.push(event);
-		} else if (currentEventIndex >= 0) {
-			state.skillHistory.splice(currentEventIndex, 1);
-		}
-	}
-
-	const ratings = {};
-	const history = [...state.skillHistory].sort((a, b) => Number(a.completedAt) - Number(b.completedAt));
-	for (const event of history) applyMatch(ratings, Array.isArray(event.placements) ? event.placements : [], Number(event.completedAt) || Date.now());
-	state.skillRatings = ratings;
-	return getSkillStandings(state);
-}
-
 /** @param {any} state */
 export function getSkillStandings(state) {
 	return Object.values(state?.skillRatings ?? {})
