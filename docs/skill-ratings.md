@@ -1,27 +1,29 @@
-# STACKS skill ratings
+# STACKS skill ratings and historical finishes
 
-STACKS calculates ratings from imported Redtooth weekly points, converted into inferred tournament finishing positions. Redtooth's player graph endpoint is the source of weekly points. STACKS' own tournament roster and legacy `skillHistory` data are not used.
+## Historical Redtooth finishes
 
-## Historical import
+Player profiles query Redtooth's `GetPlayerGraphData` endpoint directly for each year and season, using the player's Redtooth membership ID. No Tournament Director login, venue score pages, or player-roster import is required.
 
-- Redtooth membership ID is the stable player identity.
-- The player graph endpoint is queried across the available season/year combinations to identify active seasons.
-- For each active season, STACKS reads the Tournament Director season-week list and opens each historical score page to identify the tournament roster.
-- For every player in that roster, STACKS retrieves their Redtooth weekly graph points for that season.
-- Players are ranked by points descending. Equal scores share the same competition rank: position = 1 + the number of players with a higher score. For example, if eight players score more than 10 points, every player on 10 points is joint 9th. The next distinct score receives the position after the tie (e.g. 12th).
-- The inferred ranks and source points are cached in venue state as `redtoothSkillImport`. The cache refreshes at least every 24 hours when a matching Tournament Director session is available.
-- Historical roster access requires a valid Tournament Director login for the same venue. Previously imported results remain available without a session.
+Redtooth weekly points encode the finishing-place ladder:
 
-These are inferred finishes from league points, not official Redtooth finishing positions. They are used consistently for the player profile and STACKS skill rating.
+| Weekly points | Inferred finish |
+|---:|---:|
+| 100 | 1st |
+| 80 | 2nd |
+| 70 | 3rd |
+| 60 | 4th |
+| 50 | 5th |
+| 40 | 6th |
+| 30 | 7th |
+| 20 | 8th |
+| 10 | 9th |
 
-## Model
+Players with the same points have the same finishing position. A zero-point week is treated as no recorded finish. The profile lists each scored week across the available seasons and years.
 
-- Each Redtooth-linked player has a Gaussian skill estimate: mean (mu) and uncertainty (sigma).
-- New players start at mu 25 and sigma 25/3.
-- The public rating is the conservative estimate mu - 3*sigma, floored at zero.
-- Players remain provisional for their first four imported tournaments; five completed results clear the provisional label.
-- Each result adds a small dynamics factor before the update, allowing skill estimates to move over time.
+These are positions inferred from Redtooth's point ladder, not placements retrieved from the Tournament Director score editor.
 
-The update uses standard TrueSkill truncated-Gaussian pairwise equations on adjacent inferred finishing groups. The multi-player ranking is an approximation: adjacent groups are treated as ranking factors and updates are applied symmetrically from pre-tournament beliefs. It is not Microsoft's full factor-graph/expectation-propagation implementation.
+## STACKS skill rating
 
-Redtooth league points, games, qualification and league standings are unchanged.
+TrueSkill requires the finishing order of the full field, not just one player's individual points graph. The player graph endpoint supplies only that player's weekly points. Consequently, this endpoint alone cannot produce a defensible multi-player TrueSkill update. The historical profile finishes are available independently; skill ratings should only be calculated when full-field results are available.
+
+The existing rating model uses Gaussian skill estimates (mean and uncertainty), with a conservative public score of mu - 3*sigma. Its multi-player update is an approximation using adjacent finishing groups, not Microsoft's full factor-graph/expectation-propagation implementation.
