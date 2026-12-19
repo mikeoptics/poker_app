@@ -2221,64 +2221,38 @@ function startCasting() {
 			<section class="home-dashboard">
 				<div class="home-dashboard-heading">
 					<div>
-						<span class="home-eyebrow">VENUE OVERVIEW</span>
+						<span class="home-eyebrow">DASHBOARD</span>
 						<h1>{venueName}</h1>
-						<p>Your tournament and league at a glance.</p>
 					</div>
-					<span class="home-status" class:status-live={running} class:status-paused={tournamentStarted && !running}>
-						<span></span>{!tournamentStarted ? 'NOT STARTED' : running ? 'LIVE' : 'PAUSED'}
-					</span>
 				</div>
-				<div class="home-tournament-card">
-					<div class="home-card-topline">
-						<span class="home-eyebrow">TONIGHT'S TOURNAMENT</span>
-						<span class="home-week">{redtoothWeek?.label || (redtoothWeek?.demoMode ? 'Demo mode' : 'No week selected')}</span>
-					</div>
-					<div class="home-tournament-main">
-						<div><strong>{activePlayerCount}</strong><span>PLAYERS REMAINING</span></div>
-						<div><strong>{players.length}</strong><span>REGISTERED TONIGHT</span></div>
-						<div><strong>£{prizePool.toFixed(2)}</strong><span>PRIZE POOL</span></div>
-					</div>
-					{#if tournamentStarted}
-						<div class="home-blind-summary">
-							<span>{running ? 'CURRENT BLINDS' : 'TIMER PAUSED'}</span>
-							<strong>{currentBlinds?.break ? 'BREAK' : `${currentBlinds?.sb ?? 0} / ${currentBlinds?.bb ?? 0}`}</strong>
-							{#if running}<span>{formattedTime} remaining · Level {currentLevel + 1}</span>{/if}
+
+				<section class="home-control-card">
+					<div class="home-control-main">
+						<div>
+							<span class="home-eyebrow">TOURNAMENT</span>
+							<h2>{!tournamentStarted ? 'Not started' : running ? 'Tournament live' : 'Timer paused'}</h2>
 						</div>
-					{:else}
-						<p class="home-tournament-note">Add players and start the timer when the tournament is ready.</p>
-					{/if}
-					<button class="home-primary-action" type="button" onclick={() => (activeTab = 'timer')}>{tournamentStarted ? 'Open tournament' : 'Set up tournament'} <span>→</span></button>
-				</div>
-				<div class="home-quick-actions">
-					<button type="button" onclick={() => (activeTab = 'setup')}><span class="home-action-icon">＋</span><span><strong>Manage players</strong><small>Add, remove and link players</small></span></button>
-					<button type="button" onclick={() => (activeTab = 'tables')}><span class="home-action-icon">▦</span><span><strong>Seating plan</strong><small>View and balance tables</small></span></button>
-					<button type="button" onclick={() => (activeTab = 'blindlevels')}><span class="home-action-icon">◷</span><span><strong>Blind structure</strong><small>Review levels and breaks</small></span></button>
-					<button type="button" onclick={() => (activeTab = 'payouts')}><span class="home-action-icon">£</span><span><strong>Pot & payouts</strong><small>View the payout schedule</small></span></button>
-				</div>
-				<div class="home-lower-grid">
-					<section class="home-info-card">
-						<div class="home-card-heading"><div><span class="home-eyebrow">REDTOOTH LEAGUE</span><h2>Venue standings</h2></div><button type="button" onclick={() => (showSettings = true)}>Manage <span>→</span></button></div>
-						{#if redtoothLeague.length}
-							<div class="home-league-list">
-								{#each redtoothLeague.slice(0, 5) as row}
-									<div><span class="home-rank">{row.position}</span><strong>{row.name}</strong><span>{row.points} pts</span></div>
-								{/each}
-							</div>
-						{:else}
-							<p class="home-muted">League standings will appear here when Redtooth data is connected.</p>
-						{/if}
-					</section>
-					<section class="home-info-card">
-						<div class="home-card-heading"><div><span class="home-eyebrow">VENUE ACTIVITY</span><h2>This season</h2></div></div>
-						<div class="home-season-stats">
-							<div><strong>{redtoothLeague.length}</strong><span>LEAGUE PLAYERS</span></div>
-							<div><strong>{redtoothLeague.reduce((sum, row) => sum + (Number(row.games) || 0), 0)}</strong><span>PLAYER ENTRIES</span></div>
-							<div><strong>{totalEntries}</strong><span>TONIGHT'S ENTRIES</span></div>
+						<span class="home-status" class:status-live={running} class:status-paused={tournamentStarted && !running}>
+							<span></span>{!tournamentStarted ? 'READY' : running ? 'LIVE' : 'PAUSED'}
+						</span>
+					</div>
+					<button class="home-primary-action" type="button" onclick={() => (activeTab = 'timer')}>
+						{!tournamentStarted ? 'Open tournament setup' : 'Return to tournament'} <span>→</span>
+					</button>
+				</section>
+
+				<section class="home-control-card home-league-card">
+					<div class="home-control-main">
+						<div>
+							<span class="home-eyebrow">REDTOOTH LEAGUE</span>
+							<h2>{redtoothWeek?.demoMode ? 'Demo mode' : redtoothWeek?.label || 'No week selected'}</h2>
+							<p>{redtoothWeek?.demoMode ? 'This tournament will not submit league results.' : redtoothWeek ? 'A Redtooth week is selected for this tournament.' : 'Select a week to record this tournament in the league.'}</p>
 						</div>
-						<p class="home-muted">{redtoothFetchedAt ? `League data refreshed ${new Date(redtoothFetchedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'League activity updates when Redtooth data is available.'}</p>
-					</section>
-				</div>
+					</div>
+					<button class="home-secondary-action" type="button" onclick={() => { weeklyWorkflowDismissed = false; showHistoricalLeagueEditor = false; }}>
+						{redtoothWeek ? 'Change week' : 'Select week'} <span>→</span>
+					</button>
+				</section>
 			</section>
 		{:else if activeTab === 'timer'}
 			<section
@@ -4072,60 +4046,28 @@ function startCasting() {
 		}
 	}
 
-  /* Venue home dashboard */
-  .home-dashboard { width:100%; max-width:1180px; margin:0 auto; padding:8px 0 28px; display:flex; flex-direction:column; gap:18px; box-sizing:border-box; }
-  .home-dashboard-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:8px 2px 2px; }
-  .home-dashboard-heading h1 { margin:5px 0 3px; color:#F1EEE9; font-size:clamp(24px,3vw,34px); font-weight:650; letter-spacing:-.035em; }
-  .home-dashboard-heading p { margin:0; color:#AAA5A0; font-size:13px; }
+  /* Minimal venue dashboard */
+  .home-dashboard { width:100%; max-width:900px; margin:0 auto; padding:8px 0 28px; display:flex; flex-direction:column; gap:14px; box-sizing:border-box; }
+  .home-dashboard-heading { padding:8px 2px 5px; }
+  .home-dashboard-heading h1 { margin:5px 0 0; color:#F1EEE9; font-size:clamp(24px,3vw,32px); font-weight:650; letter-spacing:-.035em; }
   .home-eyebrow { color:#AAA5A0; font-size:10px; font-weight:750; letter-spacing:.12em; }
+  .home-control-card { padding:19px 20px; border:1px solid #38363b; border-radius:10px; background:#222225; }
+  .home-control-main { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+  .home-control-main h2 { margin:6px 0 0; color:#F1EEE9; font-size:19px; font-weight:600; letter-spacing:-.02em; }
+  .home-control-main p { margin:6px 0 0; color:#AAA5A0; font-size:12px; line-height:1.45; }
   .home-status { display:inline-flex; align-items:center; gap:7px; flex:0 0 auto; padding:7px 10px; border:1px solid #444247; border-radius:999px; color:#AAA5A0; font-size:9px; font-weight:800; letter-spacing:.08em; }
   .home-status > span { width:7px; height:7px; border-radius:50%; background:#706D70; }
   .home-status.status-live { border-color:#526c59; color:#b8d0bd; }.home-status.status-live > span { background:#75ad83; }
   .home-status.status-paused { border-color:#76574a; color:#d8b3a3; }.home-status.status-paused > span { background:#b98268; }
-  .home-tournament-card { padding:22px; border:1px solid #444247; border-radius:13px; background:linear-gradient(135deg,#29272a,#202023 72%); }
-  .home-card-topline { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  .home-week { color:#AAA5A0; font-size:11px; text-align:right; }
-  .home-tournament-main { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; padding:24px 0 18px; }
-  .home-tournament-main > div,.home-season-stats > div { display:flex; flex-direction:column; gap:4px; }
-  .home-tournament-main strong { color:#F1EEE9; font-size:clamp(27px,4vw,40px); font-weight:600; line-height:1; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
-  .home-tournament-main span,.home-season-stats span { color:#AAA5A0; font-size:9px; font-weight:750; letter-spacing:.09em; }
-  .home-blind-summary { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 0; border-top:1px solid #444247; color:#AAA5A0; font-size:11px; }
-  .home-blind-summary strong { color:#F1EEE9; font-size:16px; font-variant-numeric:tabular-nums; }
-  .home-tournament-note { margin:0; padding:12px 0; border-top:1px solid #444247; color:#AAA5A0; font-size:12px; }
-  .home-primary-action { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:44px; margin-top:8px; padding:0 15px; border:1px solid #A65A4F; border-radius:8px; background:#98483D; color:#F1EEE9; font-size:12px; font-weight:700; text-align:left; cursor:pointer; }
+  .home-primary-action,.home-secondary-action { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:42px; margin-top:17px; padding:0 13px; border:1px solid #A65A4F; border-radius:7px; background:#98483D; color:#F1EEE9; font-size:12px; font-weight:650; text-align:left; cursor:pointer; }
   .home-primary-action:hover { background:#B65345; }
-  .home-primary-action span,.home-card-heading button span { font-size:17px; }
-  .home-quick-actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
-  .home-quick-actions button { display:flex; align-items:center; gap:11px; min-width:0; min-height:66px; padding:12px; border:1px solid #38363b; border-radius:9px; background:#222225; color:#F1EEE9; text-align:left; cursor:pointer; }
-  .home-quick-actions button:hover { border-color:#765149; background:#292629; }
-  .home-action-icon { display:grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border-radius:8px; background:#302629; color:#d18b7e; font-size:20px; }
-  .home-quick-actions button > span:last-child { display:flex; flex-direction:column; gap:3px; min-width:0; }
-  .home-quick-actions strong { font-size:11px; font-weight:650; }.home-quick-actions small { color:#AAA5A0; font-size:9px; line-height:1.3; }
-  .home-lower-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .home-info-card { min-width:0; padding:17px; border:1px solid #38363b; border-radius:10px; background:#202023; }
-  .home-card-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:13px; }
-  .home-card-heading h2 { margin:4px 0 0; color:#F1EEE9; font-size:16px; font-weight:600; }
-  .home-card-heading button { padding:4px 0; border:0; background:transparent; color:#d18b7e; font-size:10px; cursor:pointer; }
-  .home-league-list { display:flex; flex-direction:column; }
-  .home-league-list > div { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:9px; min-height:34px; border-top:1px solid #38363b; }
-  .home-league-list strong { overflow:hidden; color:#F1EEE9; font-size:11px; font-weight:550; text-overflow:ellipsis; white-space:nowrap; }
-  .home-league-list > div > span:last-child { color:#AAA5A0; font-size:10px; font-variant-numeric:tabular-nums; }
-  .home-rank { color:#AAA5A0; font-size:10px; font-variant-numeric:tabular-nums; }
-  .home-muted { margin:10px 0 0; color:#858087; font-size:10px; line-height:1.5; }
-  .home-season-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:5px 0 10px; }
-  .home-season-stats strong { color:#F1EEE9; font-size:23px; font-weight:600; font-variant-numeric:tabular-nums; }
-  @media (max-width:760px) {
-    .home-dashboard { gap:12px; padding-top:2px; }
-    .home-dashboard-heading h1 { font-size:24px; }
-    .home-tournament-card { padding:16px; }
-    .home-tournament-main { gap:8px; padding:20px 0 15px; }
-    .home-tournament-main strong { font-size:29px; }
-    .home-tournament-main span,.home-season-stats span { font-size:8px; letter-spacing:.04em; }
-    .home-quick-actions { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-    .home-quick-actions button { min-height:60px; padding:9px; gap:8px; }
-    .home-action-icon { flex-basis:30px; width:30px; height:30px; }
-    .home-lower-grid { grid-template-columns:1fr; }
-    .home-season-stats strong { font-size:21px; }
+  .home-secondary-action { border-color:#514047; background:#302629; color:#E0B1A6; }
+  .home-secondary-action:hover { border-color:#765149; background:#392d30; }
+  .home-primary-action span,.home-secondary-action span { font-size:17px; }
+  @media (max-width:700px) {
+    .home-dashboard { gap:10px; padding-top:2px; }
+    .home-control-card { padding:16px; }
+    .home-control-main h2 { font-size:17px; }
   }
 
   /* Keep control labels crisp and medium-weight across platforms. */
