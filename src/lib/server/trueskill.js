@@ -103,7 +103,8 @@ export function refreshSkillRatings(state, venueId) {
 
 	const players = Array.isArray(state.players) ? state.players : [];
 	const activePlayers = players.filter((player) => !player.eliminated);
-	const completed = players.length >= 2 && (activePlayers.length === 0 || (activePlayers.length === 1 && state.tournamentStarted));
+	const tournamentHasStarted = Boolean(state.tournamentStarted || state.running || players.some((player) => player.eliminated));
+	const completed = players.length >= 2 && (activePlayers.length === 0 || (activePlayers.length === 1 && tournamentHasStarted));
 	const currentEventIndex = state.skillHistory.findIndex((event) => event.tournamentId === state.tournamentId);
 	if (state.redtoothWeek?.demoMode || !completed) {
 		if (currentEventIndex >= 0) state.skillHistory.splice(currentEventIndex, 1);
