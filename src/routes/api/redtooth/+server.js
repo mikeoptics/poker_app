@@ -506,6 +506,7 @@ export async function GET({ url, cookies }) {
 				player: {
 					name: playerName,
 					weeksEntered: weeks.length,
+					weeksPlayed: weeks.length,
 					weeksPlaced: finishes.length,
 					wins: finishes.filter((week) => week.position === 1).length,
 					podiums: finishes.filter((week) => week.position <= 3).length,
