@@ -302,13 +302,13 @@ async function redtoothDirectorRequest(url, cookie, body) {
 
 function parseDirectorWeeks(html) {
 	const weeks = [];
-	for (const row of html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)) {
+	for (const row of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
 		const rowHtml = row[1] ?? '';
-		const cells = [...rowHtml.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map((cell) => cleanText(cell[1]));
+		const cells = [...rowHtml.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((cell) => cleanText(cell[1]));
 		if (cells.length < 2) continue;
-		const weekNumber = Number(cells[0].match(/\\d+/)?.[0] ?? 0);
+		const weekNumber = Number(cells[0].match(/\d+/)?.[0] ?? 0);
 		if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 20) continue;
-		const link = rowHtml.match(/href=["'][^"']*editscores\\/(\\d+)/i);
+		const link = rowHtml.match(/href=["'][^"']*editscores\/(\d+)/i);
 		const gameId = link ? Number(link[1]) : null;
 		if (!gameId) continue;
 		weeks.push({ weekNumber, dateLabel: cells[1], gameId, label: `Week ${weekNumber} · ${cells[1]}` });
@@ -318,22 +318,22 @@ function parseDirectorWeeks(html) {
 
 function parseDirectorWeekPlayers(html) {
 	const players = [];
-	for (const row of html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)) {
+	for (const row of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
 		const rowHtml = row[1] ?? '';
-		const select = rowHtml.match(/<select\\b([^>]*)>([\\s\\S]*?)<\\/select>/i);
+		const select = rowHtml.match(/<select\b([^>]*)>([\s\S]*?)<\/select>/i);
 		if (!select) continue;
 		const attributes = select[1] ?? '';
-		const idMatch = attributes.match(/(?:name|id|data-player-id|data-playerid)=["'][^"']*?(\\d{3,})[^"']*["']/i);
+		const idMatch = attributes.match(/(?:name|id|data-player-id|data-playerid)=["'][^"']*?(\d{3,})[^"']*["']/i);
 		if (!idMatch) continue;
 		const redtoothId = Number(idMatch[1]);
 		if (!Number.isSafeInteger(redtoothId) || redtoothId <= 0) continue;
-		const selectedOption = [...(select[2] ?? '').matchAll(/<option\\b([^>]*)>([\\s\\S]*?)<\\/option>/gi)]
-			.find((option) => /\\bselected(?:\\s*=|\\s|$)/i.test(option[1] ?? ''));
+		const selectedOption = [...(select[2] ?? '').matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/gi)]
+			.find((option) => /\bselected(?:\s*=|\s|$)/i.test(option[1] ?? ''));
 		const selectedAttributes = selectedOption?.[1] ?? '';
-		const position = Number(selectedAttributes.match(/\\bvalue=["']?(\\d+)/i)?.[1] ?? 0);
-		const cells = [...rowHtml.matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)]
-			.map((cell) => cleanText(cell[1].replace(/<select\\b[\\s\\S]*?<\\/select>/gi, '')));
-		const name = cells.find((cell) => cell && !/^\\d+$/.test(cell)) ?? `Player ${redtoothId}`;
+		const position = Number(selectedAttributes.match(/\bvalue=["']?(\d+)/i)?.[1] ?? 0);
+		const cells = [...rowHtml.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)]
+			.map((cell) => cleanText(cell[1].replace(/<select\b[\s\S]*?<\/select>/gi, '')));
+		const name = cells.find((cell) => cell && !/^\d+$/.test(cell)) ?? `Player ${redtoothId}`;
 		players.push({ redtoothId, name, position: Number.isInteger(position) && position > 0 ? position : 0 });
 	}
 	return players;
@@ -350,7 +350,7 @@ async function getDirectorWeeks(session) {
 	for (const week of listedWeeks) {
 		const editResponse = await redtoothDirectorRequest(REDTOOTH_EDIT_URL + week.gameId, session.cookie);
 		const editHtml = await editResponse.text();
-		if (/loginTournamentDirector|name=["']password["']/i.test(editHtml) && !/<select\\b/i.test(editHtml)) throw new Error('Redtooth session expired while checking weekly scores.');
+		if (/loginTournamentDirector|name=["']password["']/i.test(editHtml) && !/<select\b/i.test(editHtml)) throw new Error('Redtooth session expired while checking weekly scores.');
 		const players = parseDirectorWeekPlayers(editHtml);
 		const hasRecordedPositions = players.some((player) => player.position > 0);
 		if (hasRecordedPositions) recordedWeeks.push({ ...week, statusLabel: 'Recorded · edit placements', players });
