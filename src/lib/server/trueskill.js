@@ -101,26 +101,29 @@ export function refreshSkillRatings(state, venueId) {
 	state.skillRatings = state.skillRatings && typeof state.skillRatings === 'object' ? state.skillRatings : {};
 	state.tournamentId = String(state.tournamentId || `${venueId}-${Date.now()}`);
 
-	const activePlayers = (state.players ?? []).filter((player) => !player.eliminated);
+	const players = Array.isArray(state.players) ? state.players : [];
+	const activePlayers = players.filter((player) => !player.eliminated);
+	const completed = players.length >= 2 && (activePlayers.length === 0 || (activePlayers.length === 1 && state.tournamentStarted));
 	const currentEventIndex = state.skillHistory.findIndex((event) => event.tournamentId === state.tournamentId);
-	if (state.redtoothWeek?.demoMode || activePlayers.length > 0 || (state.players ?? []).length < 2) {
+	if (state.redtoothWeek?.demoMode || !completed) {
 		if (currentEventIndex >= 0) state.skillHistory.splice(currentEventIndex, 1);
 	} else {
-		const eliminated = [...(state.players ?? [])].filter((player) => player.eliminated)
+		// STACKS keeps the champion active. The last remaining player is first;
+		// eliminations are then ordered newest-to-oldest for 2nd, 3rd, etc.
+		const eliminated = [...players].filter((player) => player.eliminated)
 			.sort((a, b) => Number(b.eliminatedAt) - Number(a.eliminatedAt));
-		const ordered = eliminated.reduce((items, player, index) => {
-			const previous = items[index - 1];
-			const tied = previous && Number(previous.eliminatedAt) === Number(player.eliminatedAt);
-			items.push({
+		const finishers = activePlayers.length === 1
+			? [{ ...activePlayers[0], position: 1 }, ...eliminated.map((player, index) => ({ ...player, position: index + 2 }))]
+			: eliminated.map((player, index) => ({ ...player, position: index + 1 }));
+		const ordered = finishers
+			.map((player) => ({
 				redtoothId: Number(player.redtoothId),
 				name: String(player.name ?? 'Player'),
-				position: tied ? previous.position : index + 1,
+				position: Number(player.position),
 				eliminatedAt: Number(player.eliminatedAt)
-			});
-			return items;
-		}, []).filter((player) => !player.guest && Number.isSafeInteger(player.redtoothId) && player.redtoothId > 0)
-			.filter((player) => Number.isInteger(player.position) && player.position > 0)
-			.sort((a, b) => a.position - b.position);
+			}))
+			.filter((player) => !player.guest && Number.isSafeInteger(player.redtoothId) && player.redtoothId > 0)
+			.filter((player) => Number.isInteger(player.position) && player.position > 0);
 		const unique = new Map();
 		for (const player of ordered) if (!unique.has(player.redtoothId)) unique.set(player.redtoothId, player);
 		const placements = [...unique.values()];
