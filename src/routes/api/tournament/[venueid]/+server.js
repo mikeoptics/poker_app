@@ -378,6 +378,9 @@ export async function PUT({ params, request, cookies }) {
 			mixedGames: existing ? Boolean(existing.mixedGames) : false,
 			redtoothPlayers: Array.isArray(existing?.redtoothPlayers) ? existing.redtoothPlayers : (Array.isArray(v.redtoothPlayers) ? v.redtoothPlayers : []),
 			redtoothWeek: existing?.redtoothWeek ?? null,
+			tournamentId: String(existing?.tournamentId || `${params.venueid}-${Date.now()}`),
+			skillHistory: Array.isArray(existing?.skillHistory) ? existing.skillHistory : [],
+			skillRatings: existing?.skillRatings && typeof existing.skillRatings === 'object' && !Array.isArray(existing.skillRatings) ? existing.skillRatings : {},
 			eliminationEvent:
 				existing?.eliminationEvent && typeof existing.eliminationEvent.id === 'string' &&
 				typeof existing.eliminationEvent.playerName === 'string' &&
