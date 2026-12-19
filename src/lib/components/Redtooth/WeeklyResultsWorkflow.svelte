@@ -12,6 +12,11 @@
 	} = $props();
 
 	let weeks = $state([]);
+	let recordedWeeks = $state([]);
+	let editingWeek = $state(false);
+	let editSelectedWeek = $state(null);
+	let editPlayers = $state([]);
+	let savingEdits = $state(false);
 	let loadingWeeks = $state(true);
 	let weeksError = $state('');
 	let selected = $state();
@@ -20,6 +25,8 @@
 	let submitStatus = $state('');
 	let sharing = $state(false);
 	let shareStatus = $state('');
+
+	const placementOptions = Array.from({ length: 101 }, (_, index) => index);
 
 	const finishingOrder = $derived([...players]
 		.map((player) => ({
@@ -43,6 +50,7 @@
 			const data = await response.json();
 			if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to load Redtooth weeks.');
 			weeks = data.weeks ?? [];
+			recordedWeeks = data.recordedWeeks ?? [];
 		} catch (error) {
 			weeksError = error instanceof Error ? error.message : 'Unable to load Redtooth weeks.';
 		} finally {
@@ -57,6 +65,62 @@
 			selected = week;
 		} catch (error) {
 			submitError = error instanceof Error ? error.message : 'Unable to select this week.';
+		}
+	}
+
+	function openPreviousWeekEditor() {
+		editingWeek = true;
+		editSelectedWeek = null;
+		submitError = '';
+		submitStatus = '';
+	}
+
+	function choosePreviousWeek(week) {
+		editSelectedWeek = week;
+		editPlayers = (week.players ?? []).map((player) => ({ ...player }));
+		submitError = '';
+		submitStatus = '';
+	}
+
+	function updateEditPosition(redtoothId, value) {
+		const position = Number(value);
+		editPlayers = editPlayers.map((player) => player.redtoothId === redtoothId
+			? { ...player, position: Number.isInteger(position) ? position : 0 }
+			: player);
+	}
+
+	async function savePreviousWeekEdits() {
+		if (!editSelectedWeek?.gameId || savingEdits) return;
+		const assigned = editPlayers.map((player) => Number(player.position)).filter((position) => position > 0);
+		if (new Set(assigned).size !== assigned.length) {
+			submitError = 'Each player must have a different finishing position.';
+			return;
+		}
+		if (!assigned.length) {
+			submitError = 'At least one player must have a finishing position.';
+			return;
+		}
+		if (!window.confirm(`Save the corrected placements for ${editSelectedWeek.label} to Redtooth? This will overwrite the existing results.`)) return;
+		savingEdits = true;
+		submitError = '';
+		submitStatus = '';
+		try {
+			const response = await fetch('/api/redtooth', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					mode: 'edit',
+					gameId: editSelectedWeek.gameId,
+					results: editPlayers.map((player) => ({ redtoothId: player.redtoothId, position: player.position }))
+				})
+			});
+			const data = await response.json();
+			if (!response.ok || !data.ok) throw new Error(data.error || 'Redtooth rejected the corrected placements.');
+			submitStatus = 'Previous week placements updated in Redtooth.';
+		} catch (error) {
+			submitError = error instanceof Error ? error.message : 'Unable to update previous week placements.';
+		} finally {
+			savingEdits = false;
 		}
 	}
 
@@ -169,7 +233,7 @@
 
 <dialog open class="workflow" aria-labelledby="workflow-title">
 	<div class="panel">
-		{#if !selected}
+		{#if !selected && !editingWeek}
 			<p class="eyebrow">REDTOOTH · WEEKLY RECORD</p>
 			<h2 id="workflow-title">Select the week to record</h2>
 			<p class="intro">Choose the unsubmitted week for this tournament. Results will be linked to that Redtooth week.</p>
@@ -195,6 +259,58 @@
 					{/each}
 				</div>
 			{/if}
+			<div class="previous-weeks-entry">
+				<p class="eyebrow">HISTORICAL RESULTS</p>
+				<p class="muted">Correct placements for weeks already recorded in the current Redtooth season.</p>
+				<button class="secondary" onclick={openPreviousWeekEditor}>Edit previous week placements</button>
+			</div>
+		{:else if !selected && editingWeek}
+			<p class="eyebrow">REDTOOTH · CURRENT SEASON</p>
+			{#if !editSelectedWeek}
+				<h2 id="workflow-title">Edit previous results</h2>
+				<p class="intro">Select a week already recorded in the current season. Previous seasons are not available here.</p>
+				{#if recordedWeeks.length === 0}
+					<p class="muted">There are no recorded weeks available to edit in the current season.</p>
+				{:else}
+					<div class="week-list">
+						{#each recordedWeeks as week (week.gameId)}
+							<button class="week-option" onclick={() => choosePreviousWeek(week)}>
+								<strong>Week {week.weekNumber}</strong>
+								<span>{week.dateLabel}</span>
+								<small>EDIT PLACEMENTS</small>
+							</button>
+						{/each}
+					</div>
+				{/if}
+			{:else}
+				<h2 id="workflow-title">Week {editSelectedWeek.weekNumber} placements</h2>
+				<p class="intro">{editSelectedWeek.dateLabel} · Change the finishing position beside each player.</p>
+				<div class="edit-results-list">
+					<div class="edit-result-row edit-result-head"><span>Player</span><span>Place</span></div>
+					{#each editPlayers as player (player.redtoothId)}
+						<div class="edit-result-row">
+							<strong>{player.name}</strong>
+							<select aria-label={`Finishing position for ${player.name}`} value={String(player.position)} onchange={(event) => updateEditPosition(player.redtoothId, event.currentTarget.value)}>
+								<option value="0">Not placed</option>
+								{#each placementOptions.slice(1, editPlayers.length + 1) as position}
+									<option value={String(position)}>{position}{position === 1 ? 'st' : position === 2 ? 'nd' : position === 3 ? 'rd' : 'th'}</option>
+								{/each}
+							</select>
+						</div>
+					{/each}
+				</div>
+				<p class="muted">Each finishing position can only be assigned once. Selecting “Not placed” removes that player from the scoring positions.</p>
+			{/if}
+			{#if submitError}<p class="error" role="alert">{submitError}</p>{/if}
+			{#if submitStatus}<p class="success" role="status">{submitStatus}</p>{/if}
+			<div class="actions">
+				{#if editSelectedWeek}
+					<button class="primary" onclick={savePreviousWeekEdits} disabled={savingEdits}>{savingEdits ? 'Saving…' : 'Save corrected placements'}</button>
+					<button class="secondary" onclick={() => { editSelectedWeek = null; submitError = ''; submitStatus = ''; }}>Back to weeks</button>
+				{:else}
+					<button class="secondary" onclick={() => { editingWeek = false; }}>Back to weekly recording</button>
+				{/if}
+			</div>
 		{:else}
 			<p class="eyebrow">{selected.demoMode ? 'DEMO MODE' : 'TOURNAMENT COMPLETE'}</p>
 			<h2 id="workflow-title">Final positions</h2>
@@ -233,6 +349,15 @@
 	h2{margin:0;font-size:clamp(24px,5vw,34px);letter-spacing:-.04em}
 	.intro,.muted{color:#AAA5A0;line-height:1.5}
 	.week-list{display:grid;gap:8px;margin-top:20px}
+	.previous-weeks-entry{margin-top:26px;padding-top:18px;border-top:1px solid #444247}
+	.previous-weeks-entry .eyebrow{margin-bottom:4px}
+	.previous-weeks-entry .muted{margin:5px 0 12px;font-size:13px}
+	.edit-results-list{margin:20px 0;border-top:1px solid #444247}
+	.edit-result-row{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:14px;align-items:center;padding:10px 8px;border-bottom:1px solid #303034}
+	.edit-result-row strong{min-width:0;overflow-wrap:anywhere;font-size:14px}
+	.edit-result-head{color:#AAA5A0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+	.edit-result-row select{width:100%;min-height:40px;padding:7px 10px;border:1px solid #444247;border-radius:7px;background:#171719;color:#F1EEE9}
+
 	.week-option{display:grid;grid-template-columns:100px 1fr auto;align-items:center;gap:12px;padding:15px;border:1px solid #444247;border-radius:9px;background:#303034;color:#F1EEE9;text-align:left;cursor:pointer}
 	.week-option:hover{border-color:#98483D}.week-option small{color:#98483D;text-transform:uppercase;font-size:10px;font-weight:800}
 	.demo-option{display:grid;width:100%;box-sizing:border-box;grid-template-columns:1fr auto;margin-top:8px;border-color:#98483D;background:#292326}.demo-option small{color:#AAA5A0!important}
