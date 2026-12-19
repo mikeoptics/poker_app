@@ -472,9 +472,48 @@ export async function GET({ url, cookies }) {
 
 		const session = getTdSession(cookies);
 		if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
-		if (mode === 'weeks') {
-			const result = await getDirectorWeeks(session);
-			return json({ ok: true, ...result });
+		if (mode === 'player') {
+			const membershipId = Number(url.searchParams.get('membershipId'));
+			if (!Number.isSafeInteger(membershipId) || membershipId <= 0)
+				return json({ ok: false, error: 'A valid Redtooth membership ID is required.' }, { status: 400 });
+
+			const { season, recordedWeeks } = await getDirectorWeeks(session);
+			const weeks = recordedWeeks
+				.map((week) => {
+					const player = week.players.find((entry) => entry.redtoothId === membershipId);
+					return player ? {
+						weekNumber: week.weekNumber,
+						dateLabel: week.dateLabel,
+						gameId: week.gameId,
+						position: player.position
+					} : null;
+				})
+				.filter(Boolean)
+				.sort((a, b) => a.weekNumber - b.weekNumber);
+			const playerName = recordedWeeks.flatMap((week) => week.players)
+				.find((player) => player.redtoothId === membershipId)?.name ?? null;
+			if (!playerName) return json({ ok: false, error: 'This player has no recorded results in the current season.' }, { status: 404 });
+
+			const finishes = weeks.filter((week) => week.position > 0);
+			const bestFinish = finishes.length ? Math.min(...finishes.map((week) => week.position)) : null;
+			const averageFinish = finishes.length
+				? Math.round((finishes.reduce((total, week) => total + week.position, 0) / finishes.length) * 10) / 10
+				: null;
+			return json({
+				ok: true,
+				season,
+				membershipId,
+				player: {
+					name: playerName,
+					weeksEntered: weeks.length,
+					weeksPlaced: finishes.length,
+					wins: finishes.filter((week) => week.position === 1).length,
+					podiums: finishes.filter((week) => week.position <= 3).length,
+					bestFinish,
+					averageFinish
+				},
+				weeks
+			});
 		}
 		const requestedVenueId = String(session.venueId);
 
