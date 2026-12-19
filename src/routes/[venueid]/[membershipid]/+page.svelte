@@ -72,6 +72,7 @@
 			<article class="stat-card"><span>BEST WEEK</span><strong>{profile.bestWeekPoints}</strong></article>
 			<article class="stat-card"><span>BEST WEEK NUMBER</span><strong>{profile.bestWeekNumber ? `#${profile.bestWeekNumber}` : '—'}</strong></article>
 			<article class="stat-card"><span>LEAGUE POSITION</span><strong>{profile.leaguePosition ? `#${profile.leaguePosition}` : '—'}</strong></article>
+			<article class="stat-card"><span>STACKS SKILL RATING</span><strong>{profile.skillRating ? Math.round(profile.skillRating.rating) : '—'}</strong><small>{profile.skillRating ? `${profile.skillRating.games} tournaments${profile.skillRating.provisional ? ' · provisional' : ''}` : 'Not rated yet'}</small></article>
 		</section>
 
 		<section class="results-card">
@@ -122,6 +123,7 @@
 	.stat-card { display:flex; flex-direction:column; gap:12px; padding:16px; }
 	.stat-card span { color:#858087; font-size:9px; font-weight:750; letter-spacing:.1em; }
 	.stat-card strong { color:#F1EEE9; font-size:26px; font-weight:650; font-variant-numeric:tabular-nums; }
+	.stat-card small { color:#858087; font-size:10px; }
 	.results-card { margin-top:16px; padding:20px; }
 	.section-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding-bottom:15px; }
 	h2 { margin:5px 0 0; font-size:19px; font-weight:600; }
