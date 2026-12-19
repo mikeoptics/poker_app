@@ -2253,6 +2253,44 @@ function startCasting() {
 						{redtoothWeek ? 'Change week' : 'Select week'} <span>→</span>
 					</button>
 				</section>
+
+				<section class="home-control-card home-standings-card">
+					<div class="home-standings-heading">
+						<div>
+							<span class="home-eyebrow">CURRENT STANDINGS</span>
+							<h2>Redtooth leaderboard</h2>
+						</div>
+						{#if redtoothFetchedAt}
+							<span class="home-updated">Updated {new Date(redtoothFetchedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+						{/if}
+					</div>
+					{#if redtoothLoading}
+						<p class="home-standings-message">Loading current leaderboard…</p>
+					{:else if redtoothError}
+						<p class="home-standings-message">{redtoothError}</p>
+					{:else if redtoothLeague.length}
+						<div class="home-standings-table-wrap">
+							<table class="home-standings-table">
+								<thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Games</th><th scope="col">Points</th></tr></thead>
+								<tbody>
+									{#each redtoothLeague as row}
+										<tr>
+											<td>{row.projectedPosition}</td>
+											<td>
+												<span class="home-standing-name">{row.name}</span>
+												{#if row.projectedQualification}<span class="home-qualification">{row.projectedQualification === 'regional' ? 'Regional' : 'Playoff'}</span>{/if}
+											</td>
+											<td>{row.games + (row.localGames ?? 0)}</td>
+											<td class="home-standing-points">{row.points + (row.localPoints ?? 0)}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+					{:else}
+						<p class="home-standings-message">The current leaderboard will appear here when Redtooth league data is available.</p>
+					{/if}
+				</section>
 			</section>
 		{:else if activeTab === 'timer'}
 			<section
@@ -4064,6 +4102,20 @@ function startCasting() {
   .home-secondary-action { border-color:#514047; background:#302629; color:#E0B1A6; }
   .home-secondary-action:hover { border-color:#765149; background:#392d30; }
   .home-primary-action span,.home-secondary-action span { font-size:17px; }
+  .home-standings-card { padding-bottom:10px; }
+  .home-standings-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:12px; }
+  .home-standings-heading h2 { margin:5px 0 0; color:#F1EEE9; font-size:18px; font-weight:600; }
+  .home-updated { color:#858087; font-size:10px; white-space:nowrap; }
+  .home-standings-table-wrap { max-height:440px; overflow:auto; border-top:1px solid #38363b; }
+  .home-standings-table { width:100%; border-collapse:collapse; text-align:left; }
+  .home-standings-table th { position:sticky; top:0; z-index:1; padding:9px 8px; background:#222225; color:#858087; font-size:9px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; }
+  .home-standings-table td { padding:10px 8px; border-top:1px solid #343237; color:#AAA5A0; font-size:11px; font-variant-numeric:tabular-nums; }
+  .home-standings-table td:first-child { width:32px; color:#858087; }
+  .home-standings-table td:nth-child(3),.home-standings-table td:last-child { text-align:right; }
+  .home-standing-name { color:#F1EEE9; font-weight:550; }
+  .home-qualification { display:inline-block; margin-left:7px; padding:2px 5px; border-radius:3px; background:#302629; color:#d9a196; font-size:8px; font-weight:700; text-transform:uppercase; }
+  .home-standing-points { color:#F1EEE9!important; font-weight:650; }
+  .home-standings-message { margin:12px 0; color:#AAA5A0; font-size:12px; line-height:1.5; }
   @media (max-width:700px) {
     .home-dashboard { gap:10px; padding-top:2px; }
     .home-control-card { padding:16px; }
