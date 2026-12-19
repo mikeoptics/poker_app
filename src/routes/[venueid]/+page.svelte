@@ -164,6 +164,8 @@
 
 	/** @type {string | null} */
 	let redtoothFetchedAt = $state(null);
+	/** Standings returned by the same public tournament endpoint used by the TV display. */
+	let dashboardStandings = $state([]);
 
 	// Add-player Redtooth autocomplete
 	/** @type {RedtoothRow[]} */
@@ -1496,6 +1498,18 @@ let showHistoricalLeagueEditor = $state(false);
 		}
 	}
 
+	async function refreshDashboardStandings() {
+		try {
+			const response = await fetch(`/api/tournament/${venueId}?public=1`, { cache: 'no-store' });
+			if (!response.ok) throw new Error('Unable to load league standings.');
+			const result = await response.json();
+			if (!result.ok || !result.state) throw new Error('League standings are not available.');
+			dashboardStandings = Array.isArray(result.state.standings) ? result.state.standings : [];
+		} catch (error) {
+			console.error('Dashboard standings refresh failed:', error);
+		}
+	}
+
 	async function refreshRedtooth() {
 		if (redtoothWeek?.demoMode) {
 			redtoothLoading = false;
@@ -1671,6 +1685,7 @@ let showHistoricalLeagueEditor = $state(false);
 		const responseReceivedAt = Date.now();
 		if (!state) throw new Error('The server returned no tournament data.');
 		redtoothWeek = state.redtoothWeek ?? null;
+		void refreshDashboardStandings();
 		if (Number.isFinite(Number(state.serverNow))) serverClockOffsetMs = Number(state.serverNow) - responseReceivedAt;
 		levelEndsAt = state.running ? Number(state.levelEndsAt) || 0 : 0;
 		if (Array.isArray(state.levels) && state.levels.length) levels = state.levels;
@@ -2277,31 +2292,27 @@ function startCasting() {
 							<span class="home-updated">Updated {new Date(redtoothFetchedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
 						{/if}
 					</div>
-					{#if redtoothLoading}
-						<p class="home-standings-message">Loading current leaderboard…</p>
-					{:else if redtoothError}
-						<p class="home-standings-message">{redtoothError}</p>
-					{:else if redtoothLeague.length}
+					{#if dashboardStandings.length}
 						<div class="home-standings-table-wrap">
 							<table class="home-standings-table">
 								<thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Games</th><th scope="col">Points</th></tr></thead>
 								<tbody>
-									{#each redtoothLeague as row}
+									{#each dashboardStandings as row}
 										<tr>
-											<td>{row.projectedPosition}</td>
-											<td>
-												<span class="home-standing-name">{row.name}</span>
-												{#if row.projectedQualification}<span class="home-qualification">{row.projectedQualification === 'regional' ? 'Regional' : 'Playoff'}</span>{/if}
-											</td>
-											<td>{row.games + (row.localGames ?? 0)}</td>
-											<td class="home-standing-points">{row.points + (row.localPoints ?? 0)}</td>
-										</tr>
-									{/each}
+										<td>{row.position}</td>
+										<td>
+											<span class="home-standing-name">{row.name}</span>
+											{#if row.qualification}<span class="home-qualification">{row.qualification === 'regional' ? 'Regional' : 'Playoff'}</span>{/if}
+										</td>
+										<td>{row.games}</td>
+										<td class="home-standing-points">{row.points}</td>
+									</tr>
+								{/each}
 								</tbody>
 							</table>
 						</div>
 					{:else}
-						<p class="home-standings-message">The current leaderboard will appear here when Redtooth league data is available.</p>
+						<p class="home-standings-message">Waiting for league standings…</p>
 					{/if}
 				</section>
 			</section>
