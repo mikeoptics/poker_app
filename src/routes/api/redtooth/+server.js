@@ -643,8 +643,16 @@ export async function GET({ url, cookies }) {
 					fieldSize: null
 				})))
 				.sort((a, b) => b.yearId - a.yearId || b.season - a.season || b.weekNumber - a.weekNumber);
-			const skillImportStatus = 'Finishing positions read directly from Redtooth weekly points';
-			const skillRating = null;
+			const venueState = readVenue(venueId);
+			const calculated = calculateSkillRatingsFromEvents(Array.isArray(venueState?.redtoothSkillImport?.events) ? venueState.redtoothSkillImport.events : []);
+			const skillRecord = calculated.ratings[String(Number(membershipId))] ?? null;
+			const skillRating = skillRecord ? {
+				rating: Math.max(0, Number(skillRecord.mu) - 3 * Number(skillRecord.sigma)),
+				mu: Number(skillRecord.mu), sigma: Number(skillRecord.sigma),
+				games: Number(skillRecord.games) || 0,
+				provisional: Number(skillRecord.games) < 5
+			} : null;
+			const skillImportStatus = skillRating ? 'Based on previously imported full-field results' : 'Full-field results needed for a skill rating';
 			const totalPoints = graphWeeks.reduce((total, week) => total + week.points, 0);
 			const scoringWeeks = graphWeeks.filter((week) => week.points > 0);
 			const bestWeek = graphWeeks.reduce((best, week) => week.points > best.points ? week : best, { weekNumber: null, points: 0 });
