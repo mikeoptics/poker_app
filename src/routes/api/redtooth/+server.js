@@ -512,7 +512,9 @@ export async function GET({ url, cookies }) {
 			]);
 			const leaguePlayer = leaguePlayers.find((player) => player.redtoothId === Number(membershipId));
 			const venueState = readVenue(venueId);
-			if (venueState && (!Array.isArray(venueState.skillHistory) || !venueState.skillRatings || typeof venueState.skillRatings !== 'object')) {
+			if (venueState) {
+				// Rebuild from the stored event history on profile access. This also
+				// repairs venues whose earlier schema migration left empty rating fields.
 				refreshSkillRatings(venueState, venueId);
 				writeVenue(venueId, venueState);
 			}
