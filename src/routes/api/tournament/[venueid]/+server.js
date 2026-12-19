@@ -3,6 +3,7 @@ import { requireTdSession } from '#lib/server/td-auth.js';
 import { readVenue, writeVenue } from '#lib/server/database.js';
 import { startPushScheduler } from '#lib/server/push-notifications.js';
 import { publishTournamentUpdate } from '#lib/server/tournament-events.js';
+import { refreshSkillRatings, getSkillStandings } from '#lib/server/trueskill.js';
 
 startPushScheduler();
 /** @param {string | number | null | undefined} id */
@@ -273,6 +274,9 @@ export async function GET({ params, url, cookies }) {
 					mixedGames: false,
 					redtoothPlayers: [],
 					redtoothWeek: null,
+					tournamentId: `${params.venueid}-${now}`,
+					skillHistory: [],
+					skillRatings: {},
 					eliminationEvent: null,
 					announcementEvent: null,
 					tableMoveEvent: null,
@@ -462,7 +466,8 @@ export async function POST({ params, request, cookies }) {
 				recalculateRedtoothResults(s);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
-				return json({ ok: true, player, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], eliminationEvent: s.eliminationEvent ?? null, updatedAt: s.updatedAt });
+				refreshSkillRatings(s, params.venueid);
+				return json({ ok: true, player, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], skillStandings: getSkillStandings(s), eliminationEvent: s.eliminationEvent ?? null, updatedAt: s.updatedAt });
 			}
 			if (action === 'addPlayer') {
 				if (!s || !Array.isArray(s.players)) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
@@ -516,6 +521,8 @@ export async function POST({ params, request, cookies }) {
 				};
 				s.players.push(player);
 				s.nextPlayerId = id + 1;
+				if (!s.tournamentId) s.tournamentId = `${params.venueid}-${Date.now()}`;
+				refreshSkillRatings(s, params.venueid);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
 				return json({ ok: true, player, nextPlayerId: s.nextPlayerId, updatedAt: s.updatedAt });
@@ -540,7 +547,8 @@ export async function POST({ params, request, cookies }) {
 				}
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
-				return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], updatedAt: s.updatedAt });
+				refreshSkillRatings(s, params.venueid);
+				return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], skillStandings: getSkillStandings(s), updatedAt: s.updatedAt });
 			}
 			if (action === 'setPlayerPaid' || action === 'renamePlayer' || action === 'adjustPlayerEntry') {
 				if (!s || !Array.isArray(s.players)) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
@@ -587,6 +595,7 @@ export async function POST({ params, request, cookies }) {
 				secondPlayer.eliminatedAt = firstTimestamp;
 				const reordered = eliminatedWithPositions(s.players);
 				if (s.redtoothWeek?.demoMode) {
+					refreshSkillRatings(s, params.venueid);
 					stampNonTimerUpdate(s);
 					await persist(params.venueid, s);
 					return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], updatedAt: s.updatedAt });
@@ -605,9 +614,10 @@ export async function POST({ params, request, cookies }) {
 					const pending = pendingByRedtoothId.get(Number(row.redtoothId)) ?? 0;
 					return { ...row, localGames: pendingByRedtoothId.has(Number(row.redtoothId)) ? 1 : 0, localPoints: pending, pendingPoints: pending };
 				});
+				refreshSkillRatings(s, params.venueid);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
-				return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], updatedAt: s.updatedAt });
+				return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], skillStandings: getSkillStandings(s), updatedAt: s.updatedAt });
 			}
 			if (['randomiseSeats', 'applyTableBalance', 'replaceEliminatedSeat', 'renameTable'].includes(action)) {
 				if (!s || !Array.isArray(s.players)) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
@@ -708,6 +718,7 @@ export async function POST({ params, request, cookies }) {
 				const now = Date.now();
 				s.players = [];
 				s.nextPlayerId = 1;
+				s.tournamentId = `${params.venueid}-${now}`;
 				s.redtoothWeek = null;
 				s.currentLevel = 0;
 				s.levelDurationMs = Math.max(1, Number(s.levels[0]?.minutes) || 1) * 60000;
