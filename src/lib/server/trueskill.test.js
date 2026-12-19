@@ -68,3 +68,17 @@ test('restoring a player removes the unfinished result from ratings', () => {
 	assert.equal(state.skillHistory.length, 0);
 	assert.deepEqual(Object.keys(state.skillRatings), []);
 });
+
+test('uncertainty falls and provisional status clears with repeated results', () => {
+	const state = completed([{ id: 101, name: 'A', position: 1 }, { id: 102, name: 'B', position: 2 }]);
+	for (let game = 2; game <= 5; game++) {
+		state.tournamentId = `venue-1-event-${game}`;
+		state.players[0].eliminatedAt += 10;
+		state.players[1].eliminatedAt += 10;
+		refreshSkillRatings(state, 1);
+	}
+	const winner = getSkillStandings(state).find((row) => row.redtoothId === 101);
+	assert.equal(winner.games, 5);
+	assert.equal(winner.provisional, false);
+	assert.ok(winner.sigma < 25 / 3);
+});
