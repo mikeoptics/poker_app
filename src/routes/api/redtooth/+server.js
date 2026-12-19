@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { getTdSession } from '#lib/server/td-auth.js';
 import { readVenue, writeVenue } from '#lib/server/database.js';
-import { refreshSkillRatings } from '#lib/server/trueskill.js';
+import { calculateSkillRatingsFromEvents } from '#lib/server/trueskill.js';
 
 const REDTOOTH_VENUE_SEARCH_URL = 'https://www.redtoothpoker.com/venues/find_ajax/';
 
@@ -246,6 +246,7 @@ async function fetchPlayerGraphData(punterId, season, yearId) {
 	});
 	if (!response.ok) throw new Error(`Redtooth player graph returned HTTP ${response.status}`);
 	const raw = (await response.text()).trim();
+	if (!raw || !/\d+\s*,\s*\d+/.test(raw)) return [];
 	return raw.split('||').map((entry) => {
 		const [weekValue, pointsValue] = entry.split(',').map((value) => Number(value.trim()));
 		return { weekNumber: weekValue, points: pointsValue };
@@ -395,6 +396,88 @@ function parseDirectorWeekPlayers(html) {
 	return players;
 }
 
+/** Run external Redtooth requests with bounded concurrency. */
+async function mapWithConcurrency(items, limit, worker) {
+	const results = new Array(items.length);
+	let next = 0;
+	const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+		while (true) {
+			const index = next++;
+			if (index >= items.length) return;
+			results[index] = await worker(items[index], index);
+		}
+	});
+	await Promise.all(runners);
+	return results;
+}
+
+/**
+ * Import a player's historical Redtooth tournament placements. The graph
+ * endpoint identifies seasons in which they scored; the authenticated weekly
+ * score pages provide the actual finishing positions used by TrueSkill.
+ */
+async function importRedtoothPlayerHistory(session, membershipId) {
+	const current = getRedtoothSeason();
+	const seasonKeys = [];
+	for (let yearId = current.yearId; yearId >= 1; yearId--) {
+		const lastSeason = yearId === current.yearId ? current.season : 4;
+		for (let season = lastSeason; season >= 1; season--) seasonKeys.push({ yearId, season });
+	}
+	const seasonActivity = await mapWithConcurrency(seasonKeys, 6, async (item) => {
+		try {
+			const graph = await fetchPlayerGraphData(membershipId, item.season, item.yearId);
+			return { ...item, participated: graph.some((week) => week.points > 0) };
+		} catch (error) {
+			console.warn('Redtooth historical graph lookup failed:', item, error);
+			return { ...item, participated: false };
+		}
+	});
+	const activeSeasons = seasonActivity.filter((item) => item.participated);
+	const importedEvents = [];
+	for (const item of activeSeasons) {
+		const weeksResponse = await redtoothDirectorRequest(REDTOOTH_WEEKS_URL, session.cookie, {
+			season: String(item.season), yearid: String(item.yearId), dataType: 'html'
+		});
+		const weeksHtml = await weeksResponse.text();
+		if (/Sorry Season Is No Longer Available/i.test(weeksHtml)) continue;
+		const weeks = parseDirectorWeeks(weeksHtml);
+		const events = await mapWithConcurrency(weeks, 4, async (week) => {
+			try {
+				const response = await redtoothDirectorRequest(REDTOOTH_EDIT_URL + week.gameId, session.cookie);
+				const html = await response.text();
+				if (/loginTournamentDirector|name=["']password["']/i.test(html) && !/<select\b/i.test(html)) {
+					throw new Error('Redtooth TD session expired while importing historical results.');
+				}
+				const placements = parseDirectorWeekPlayers(html)
+					.filter((player) => player.position > 0)
+					.map((player) => ({ redtoothId: player.redtoothId, name: player.name, position: player.position }));
+				if (!placements.some((player) => player.redtoothId === Number(membershipId)) || placements.length < 2) return null;
+				return {
+					eventId: `${item.yearId}-${item.season}-${week.gameId}`,
+					gameId: week.gameId,
+					yearId: item.yearId,
+					season: item.season,
+					weekNumber: week.weekNumber,
+					dateLabel: week.dateLabel,
+					completedAt: item.yearId * 10000 + item.season * 100 + week.weekNumber,
+					placements
+				};
+			} catch (error) {
+				console.warn('Redtooth historical score-page import failed:', week.gameId, error);
+				return null;
+			}
+		});
+		importedEvents.push(...events.filter(Boolean));
+	}
+	return {
+		membershipId: Number(membershipId),
+		importedAt: Date.now(),
+		seasonsChecked: seasonKeys.length,
+		seasonsWithActivity: activeSeasons.length,
+		events: importedEvents
+	};
+}
+
 async function getDirectorWeeks(session) {
 	const current = getRedtoothSeason();
 	const response = await redtoothDirectorRequest(REDTOOTH_WEEKS_URL, session.cookie, { season: String(current.season), yearid: String(current.yearId), dataType: 'html' });
@@ -512,14 +595,41 @@ export async function GET({ url, cookies }) {
 			]);
 			const leaguePlayer = leaguePlayers.find((player) => player.redtoothId === Number(membershipId));
 			const venueState = readVenue(venueId);
-			if (venueState) {
-				// Rebuild from the stored event history on profile access. This also
-				// repairs venues whose earlier schema migration left empty rating fields.
-				refreshSkillRatings(venueState, venueId);
-				writeVenue(venueId, venueState);
+			let skillImport = venueState?.redtoothSkillImport ?? null;
+			const tdSession = getTdSession(cookies);
+			const cachedMemberships = Array.isArray(skillImport?.importedMembershipIds) ? skillImport.importedMembershipIds : [];
+			const importIsStale = !skillImport?.importedAt || Date.now() - Number(skillImport.importedAt) > 24 * 60 * 60 * 1000;
+			if (venueState && tdSession && String(tdSession.venueId) === String(venueId) &&
+				(!cachedMemberships.includes(Number(membershipId)) || importIsStale)) {
+				try {
+					const imported = await importRedtoothPlayerHistory(tdSession, Number(membershipId));
+					const eventsById = new Map((Array.isArray(skillImport?.events) ? skillImport.events : []).map((event) => [event.eventId, event]));
+					for (const event of imported.events) eventsById.set(event.eventId, event);
+					venueState.redtoothSkillImport = {
+						source: 'Redtooth historical finishing positions',
+						importedAt: imported.importedAt,
+						importedMembershipIds: [...new Set([...cachedMemberships, Number(membershipId)])],
+						seasonsChecked: imported.seasonsChecked,
+						seasonsWithActivity: imported.seasonsWithActivity,
+						events: [...eventsById.values()]
+					};
+					skillImport = venueState.redtoothSkillImport;
+					writeVenue(venueId, venueState);
+				} catch (importError) {
+					console.error('Redtooth historical skill import failed:', importError);
+				}
 			}
-			const skillRecord = venueState?.skillRatings?.[String(Number(membershipId))] ?? null;
-			const skillRating = skillRecord ? { rating: Math.max(0, Number(skillRecord.mu) - 3 * Number(skillRecord.sigma)), mu: Number(skillRecord.mu), sigma: Number(skillRecord.sigma), games: Number(skillRecord.games) || 0, provisional: Number(skillRecord.games) < 5 } : null;
+			const calculated = calculateSkillRatingsFromEvents(Array.isArray(skillImport?.events) ? skillImport.events : []);
+			const skillRecord = calculated.ratings[String(Number(membershipId))] ?? null;
+			const skillRating = skillRecord ? {
+				rating: Math.max(0, Number(skillRecord.mu) - 3 * Number(skillRecord.sigma)),
+				mu: Number(skillRecord.mu), sigma: Number(skillRecord.sigma),
+				games: Number(skillRecord.games) || 0,
+				provisional: Number(skillRecord.games) < 5
+			} : null;
+			const skillImportStatus = cachedMemberships.includes(Number(membershipId)) || tdSession
+				? (skillRating ? 'Imported from Redtooth historical finishing positions' : 'No historical finishing positions found')
+				: 'Tournament Director login required to import historical results';
 			const totalPoints = graphWeeks.reduce((total, week) => total + week.points, 0);
 			const scoringWeeks = graphWeeks.filter((week) => week.points > 0);
 			const bestWeek = graphWeeks.reduce((best, week) => week.points > best.points ? week : best, { weekNumber: null, points: 0 });
@@ -539,7 +649,8 @@ export async function GET({ url, cookies }) {
 					bestWeekPoints: bestWeek.points,
 					bestWeekNumber: bestWeek.weekNumber,
 					leaguePosition: leaguePlayer?.position ?? null,
-					skillRating
+					skillRating,
+					skillImportStatus
 				},
 				weeks
 			});
