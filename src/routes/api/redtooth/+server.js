@@ -455,11 +455,16 @@ async function importRedtoothPlayerHistory(session, membershipId) {
 				}
 				const roster = parseDirectorWeekPlayers(html);
 				if (!roster.some((player) => player.redtoothId === Number(membershipId)) || roster.length < 2) return null;
-				// Use actual finishing positions selected on Redtooth's historical score page.
-				const placements = roster
-					.filter((player) => Number.isInteger(player.position) && player.position > 0)
-					.map((player) => ({ redtoothId: player.redtoothId, name: player.name, position: player.position }));
-				if (placements.length < 2) return null;
+				// Redtooth's player graph is the authoritative weekly points source.
+				// Query each player for this season/week, then convert points to
+				// competition positions. Equal points receive the same position.
+				const graphResults = await mapWithConcurrency(roster, 5, async (player) => {
+					const graph = await fetchPlayerGraphData(player.redtoothId, item.season, item.yearId);
+					const weekScore = graph.find((entry) => entry.weekNumber === week.weekNumber);
+					return { redtoothId: player.redtoothId, name: player.name, points: Number(weekScore?.points ?? 0) };
+				});
+				const placements = rankPlayersByPoints(graphResults.filter((player) => player.points > 0));
+				if (placements.length < 2 || !placements.some((player) => player.redtoothId === Number(membershipId))) return null;
 				return { event: {
 					eventId: `${item.yearId}-${item.season}-${week.gameId}`,
 					gameId: week.gameId,
@@ -468,7 +473,7 @@ async function importRedtoothPlayerHistory(session, membershipId) {
 					weekNumber: week.weekNumber,
 					dateLabel: week.dateLabel,
 					completedAt: item.yearId * 10000 + item.season * 100 + week.weekNumber,
-					rankingSource: 'Redtooth historical finishing positions',
+					rankingSource: 'Redtooth weekly points; equal scores share position',
 					placements
 				} };
 			} catch (error) {
