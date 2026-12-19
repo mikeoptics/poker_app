@@ -652,7 +652,7 @@ export async function GET({ url, cookies }) {
 				games: Number(skillRecord.games) || 0,
 				provisional: Number(skillRecord.games) < 5
 			} : null;
-			const skillImportStatus = skillRating ? 'Based on previously imported full-field results' : 'Full-field results needed for a skill rating';
+			const skillImportStatus = skillRating ? 'Based on imported full-field results' : '';
 			const totalPoints = graphWeeks.reduce((total, week) => total + week.points, 0);
 			const scoringWeeks = graphWeeks.filter((week) => week.points > 0);
 			const bestWeek = graphWeeks.reduce((best, week) => week.points > best.points ? week : best, { weekNumber: null, points: 0 });
