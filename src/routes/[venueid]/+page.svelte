@@ -247,6 +247,7 @@
 
 	let showClock = $state(false);
 	let showSettings = $state(false);
+let showHistoricalLeagueEditor = $state(false);
 	let maxRebuys = $state(0);
 	let maxTopUps = $state(0);
 	let maxTables = $state(10);
@@ -2134,15 +2135,16 @@ function startCasting() {
 	</main>
 {:else}
 <div class="app" class:mode-play={running && !currentBlinds?.break} class:mode-break={running && currentBlinds?.break} class:mode-paused={!running}>
-	{#if tournamentLoaded && !weeklyWorkflowDismissed && (!redtoothWeek || (activePlayerCount === 0 && players.length > 0))}
+	{#if tournamentLoaded && !weeklyWorkflowDismissed && (showHistoricalLeagueEditor || !redtoothWeek || (activePlayerCount === 0 && players.length > 0))}
 		<WeeklyResultsWorkflow
 			{venueId}
 			{venueName}
 			players={eliminatedPlayersByPosition}
 			{payouts}
 			selectedWeek={redtoothWeek}
+			startInHistoryMode={showHistoricalLeagueEditor}
 			onSelectWeek={selectRedtoothWeek}
-			onClose={() => (weeklyWorkflowDismissed = true)}
+			onClose={() => { weeklyWorkflowDismissed = true; showHistoricalLeagueEditor = false; }}
 		/>
 	{/if}
 	{#if !tournamentLoaded}
@@ -2664,6 +2666,11 @@ function startCasting() {
 				<div class="settings-option settings-number-option">
 					<div><strong>Maximum tables</strong><span>Maximum number of physical tables this venue can use.</span></div>
 					<input class="settings-number" type="number" min="1" max="30" step="1" aria-label="Maximum tables at this venue" bind:value={maxTables} onblur={() => { maxTables = Math.max(1, Math.min(30, Math.floor(Number(maxTables) || 1))); schedulePlayerSave(); }} />
+				</div>
+
+				<div class="settings-option">
+					<div><strong>League results</strong><span>Edit placements for any recorded week in the current Redtooth season.</span></div>
+					<button class="settings-venue-link" type="button" onclick={() => { showSettings = false; showHistoricalLeagueEditor = true; weeklyWorkflowDismissed = false; }}>Edit weeks</button>
 				</div>
 
 				<div class="settings-option">
