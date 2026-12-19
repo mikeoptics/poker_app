@@ -3,9 +3,14 @@ import { requireTdSession } from '#lib/server/td-auth.js';
 import { readVenue, writeVenue } from '#lib/server/database.js';
 import { startPushScheduler } from '#lib/server/push-notifications.js';
 import { publishTournamentUpdate } from '#lib/server/tournament-events.js';
-import { refreshSkillRatings, getSkillStandings } from '#lib/server/trueskill.js';
+import { calculateSkillRatingsFromEvents } from '#lib/server/trueskill.js';
 
 startPushScheduler();
+
+function getImportedSkillStandings(state) {
+	const events = Array.isArray(state?.redtoothSkillImport?.events) ? state.redtoothSkillImport.events : [];
+	return calculateSkillRatingsFromEvents(events).standings;
+}
 /** @param {string | number | null | undefined} id */
 const valid = (id) => /^\d{1,12}$/.test(String(id ?? ''));
 /** @param {string | number} id @param {any} state */
@@ -275,8 +280,6 @@ export async function GET({ params, url, cookies }) {
 					redtoothPlayers: [],
 					redtoothWeek: null,
 					tournamentId: `${params.venueid}-${now}`,
-					skillHistory: [],
-					skillRatings: {},
 					eliminationEvent: null,
 					announcementEvent: null,
 					tableMoveEvent: null,
@@ -287,15 +290,6 @@ export async function GET({ params, url, cookies }) {
 			}
 			const eliminationMigrationChanged = ensureEliminationTimestamps(s);
 			if (eliminationMigrationChanged) await persist(params.venueid, s);
-			// One-time migration for venues that already had a tournament in progress
-			// before STACKS skill ratings were introduced. A completed current game is
-			// rated once; subsequent reads preserve the stored history.
-			const skillMigrationNeeded = !s.tournamentId || !Array.isArray(s.skillHistory) ||
-				!s.skillRatings || typeof s.skillRatings !== 'object' || Array.isArray(s.skillRatings);
-			if (skillMigrationNeeded) {
-				refreshSkillRatings(s, params.venueid);
-				await persist(params.venueid, s);
-			}
 			if (s?.running && Array.isArray(s.levels) && s.levels.length) {
 				const now = Date.now();
 				ensureTimerAnchor(s, now);
@@ -388,8 +382,7 @@ export async function PUT({ params, request, cookies }) {
 			redtoothPlayers: Array.isArray(existing?.redtoothPlayers) ? existing.redtoothPlayers : (Array.isArray(v.redtoothPlayers) ? v.redtoothPlayers : []),
 			redtoothWeek: existing?.redtoothWeek ?? null,
 			tournamentId: String(existing?.tournamentId || `${params.venueid}-${Date.now()}`),
-			skillHistory: Array.isArray(existing?.skillHistory) ? existing.skillHistory : [],
-			skillRatings: existing?.skillRatings && typeof existing.skillRatings === 'object' && !Array.isArray(existing.skillRatings) ? existing.skillRatings : {},
+			redtoothSkillImport: existing?.redtoothSkillImport ?? null,
 			eliminationEvent:
 				existing?.eliminationEvent && typeof existing.eliminationEvent.id === 'string' &&
 				typeof existing.eliminationEvent.playerName === 'string' &&
@@ -443,7 +436,6 @@ export async function POST({ params, request, cookies }) {
 					s.redtoothWeek = { demoMode: true, label: 'Demo mode' };
 					for (const player of s.players ?? []) player.redtoothPendingPoints = 0;
 					if (Array.isArray(s.redtoothPlayers)) s.redtoothPlayers = s.redtoothPlayers.map((row) => ({ ...row, localGames: 0, localPoints: 0, pendingPoints: 0 }));
-					refreshSkillRatings(s, params.venueid);
 					stampNonTimerUpdate(s);
 					await persist(params.venueid, s);
 					return json({ ok: true, redtoothWeek: s.redtoothWeek });
@@ -453,7 +445,6 @@ export async function POST({ params, request, cookies }) {
 				if (!Number.isSafeInteger(gameId) || gameId <= 0 || !Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 20)
 					return json({ error: 'Invalid Redtooth week selection.' }, { status: 400 });
 				s.redtoothWeek = { gameId, weekNumber, dateLabel: String(week.dateLabel ?? '').slice(0, 80), label: String(week.label ?? '').slice(0, 120) };
-				refreshSkillRatings(s, params.venueid);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
 				return json({ ok: true, redtoothWeek: s.redtoothWeek });
@@ -478,10 +469,9 @@ export async function POST({ params, request, cookies }) {
 					player.eliminatedAt = null;
 				}
 				recalculateRedtoothResults(s);
-				refreshSkillRatings(s, params.venueid);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
-				return json({ ok: true, player, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], skillStandings: getSkillStandings(s), eliminationEvent: s.eliminationEvent ?? null, updatedAt: s.updatedAt });
+				return json({ ok: true, player, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], skillStandings: getImportedSkillStandings(s), eliminationEvent: s.eliminationEvent ?? null, updatedAt: s.updatedAt });
 			}
 			if (action === 'addPlayer') {
 				if (!s || !Array.isArray(s.players)) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
@@ -536,10 +526,9 @@ export async function POST({ params, request, cookies }) {
 				s.players.push(player);
 				s.nextPlayerId = id + 1;
 				if (!s.tournamentId) s.tournamentId = `${params.venueid}-${Date.now()}`;
-				refreshSkillRatings(s, params.venueid);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
-				return json({ ok: true, player, nextPlayerId: s.nextPlayerId, skillStandings: getSkillStandings(s), updatedAt: s.updatedAt });
+				return json({ ok: true, player, nextPlayerId: s.nextPlayerId, skillStandings: getImportedSkillStandings(s), updatedAt: s.updatedAt });
 			}
 			if (action === 'deletePlayer') {
 				if (!s || !Array.isArray(s.players)) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
@@ -559,10 +548,9 @@ export async function POST({ params, request, cookies }) {
 					const seated = remainingActive.filter((/** @type {any} */ item) => Number(item.table) === table).sort((/** @type {any} */ a, /** @type {any} */ b) => Number(a.seat) - Number(b.seat));
 					seated.forEach((/** @type {any} */ item, /** @type {number} */ index) => { item.seat = index + 1; });
 				}
-				refreshSkillRatings(s, params.venueid);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
-				return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], skillStandings: getSkillStandings(s), updatedAt: s.updatedAt });
+				return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], skillStandings: getImportedSkillStandings(s), updatedAt: s.updatedAt });
 			}
 			if (action === 'setPlayerPaid' || action === 'renamePlayer' || action === 'adjustPlayerEntry') {
 				if (!s || !Array.isArray(s.players)) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
@@ -609,7 +597,6 @@ export async function POST({ params, request, cookies }) {
 				secondPlayer.eliminatedAt = firstTimestamp;
 				const reordered = eliminatedWithPositions(s.players);
 				if (s.redtoothWeek?.demoMode) {
-					refreshSkillRatings(s, params.venueid);
 					stampNonTimerUpdate(s);
 					await persist(params.venueid, s);
 					return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], updatedAt: s.updatedAt });
@@ -628,10 +615,9 @@ export async function POST({ params, request, cookies }) {
 					const pending = pendingByRedtoothId.get(Number(row.redtoothId)) ?? 0;
 					return { ...row, localGames: pendingByRedtoothId.has(Number(row.redtoothId)) ? 1 : 0, localPoints: pending, pendingPoints: pending };
 				});
-				refreshSkillRatings(s, params.venueid);
 				stampNonTimerUpdate(s);
 				await persist(params.venueid, s);
-				return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], skillStandings: getSkillStandings(s), updatedAt: s.updatedAt });
+				return json({ ok: true, players: s.players, redtoothPlayers: s.redtoothPlayers ?? [], skillStandings: getImportedSkillStandings(s), updatedAt: s.updatedAt });
 			}
 			if (['randomiseSeats', 'applyTableBalance', 'replaceEliminatedSeat', 'renameTable'].includes(action)) {
 				if (!s || !Array.isArray(s.players)) return json({ error: 'Tournament has not been configured.' }, { status: 404 });
