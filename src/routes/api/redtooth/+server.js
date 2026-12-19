@@ -499,9 +499,9 @@ export async function GET({ url, cookies }) {
 		if (mode === 'player') {
 			const membershipId = url.searchParams.get('membershipId') ?? '';
 			const venueId = url.searchParams.get('venueId') ?? '';
-			if (!/^\\d+$/.test(membershipId) || Number(membershipId) <= 0)
+			if (!/^\d+$/.test(membershipId) || Number(membershipId) <= 0)
 				return json({ ok: false, error: 'A valid Redtooth membership ID is required.' }, { status: 400 });
-			if (!/^\\d+$/.test(venueId) || Number(venueId) <= 0)
+			if (!/^\d+$/.test(venueId) || Number(venueId) <= 0)
 				return json({ ok: false, error: 'A valid Redtooth venue ID is required.' }, { status: 400 });
 
 			const current = getRedtoothSeason();
