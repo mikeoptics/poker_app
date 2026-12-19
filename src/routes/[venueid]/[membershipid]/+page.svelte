@@ -1,8 +1,9 @@
 <script>
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
+	let { data } = $props();
 
-	const venueId = $derived(page.params.venueid);
+	const venueId = $derived(data.venueId);
+	const membershipId = $derived(data.membershipId);
 	let profile = $state(null);
 	let weeks = $state([]);
 	let season = $state(null);
@@ -15,14 +16,14 @@
 	onMount(async () => {
 		// Read the dynamic route parameter directly when the page mounts. This
 		// avoids issuing the API request with an uninitialised derived value.
-		const membershipId = String(page.params.membershipid ?? '').trim();
-		if (!/^\d+$/.test(membershipId) || Number(membershipId) <= 0) {
+		const requestedMembershipId = String(data.membershipId ?? '').trim();
+		if (!/^\d+$/.test(requestedMembershipId) || Number(requestedMembershipId) <= 0) {
 			error = 'This profile link does not contain a valid Redtooth membership ID.';
 			loading = false;
 			return;
 		}
 		try {
-			const response = await fetch(`/api/redtooth?mode=player&membershipId=${encodeURIComponent(membershipId)}`, { cache: 'no-store' });
+			const response = await fetch(`/api/redtooth?mode=player&membershipId=${encodeURIComponent(requestedMembershipId)}`, { cache: 'no-store' });
 			const result = await response.json();
 			if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to load this player’s season performance.');
 			profile = result.player;
