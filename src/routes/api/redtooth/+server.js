@@ -515,6 +515,11 @@ export async function GET({ url, cookies }) {
 				weeks
 			});
 		}
+		if (mode === 'weeks') {
+			const result = await getDirectorWeeks(session);
+			return json({ ok: true, ...result });
+		}
+
 		const requestedVenueId = String(session.venueId);
 
 		if (!/^\d+$/.test(requestedVenueId)) {
