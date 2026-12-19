@@ -3,7 +3,6 @@
 	import { page } from '$app/state';
 
 	const venueId = $derived(page.params.venueid);
-	const membershipId = $derived(page.params.membershipid);
 	let profile = $state(null);
 	let weeks = $state([]);
 	let season = $state(null);
@@ -14,6 +13,14 @@
 	const maxPosition = $derived(Math.max(1, ...completedWeeks.map((week) => Number(week.position))));
 
 	onMount(async () => {
+		// Read the dynamic route parameter directly when the page mounts. This
+		// avoids issuing the API request with an uninitialised derived value.
+		const membershipId = String(page.params.membershipid ?? '').trim();
+		if (!/^\\d+$/.test(membershipId) || Number(membershipId) <= 0) {
+			error = 'This profile link does not contain a valid Redtooth membership ID.';
+			loading = false;
+			return;
+		}
 		try {
 			const response = await fetch(`/api/redtooth?mode=player&membershipId=${encodeURIComponent(membershipId)}`, { cache: 'no-store' });
 			const result = await response.json();
