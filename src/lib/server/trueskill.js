@@ -43,7 +43,7 @@ function updateWinnerLoser(winner, loser) {
 	loser.sigma = Math.max(MIN_SIGMA, loser.sigma * Math.sqrt(Math.max(1e-9, 1 - (loserVariance / (c * c)) * w)));
 }
 
-function applyMatch(ratings, placements) {
+function applyMatch(ratings, placements, playedAt) {
 	const ranked = placements
 		.filter((item) => Number.isSafeInteger(Number(item.redtoothId)) && Number(item.redtoothId) > 0 && Number.isInteger(Number(item.position)) && Number(item.position) > 0)
 		.sort((a, b) => Number(a.position) - Number(b.position));
@@ -75,7 +75,6 @@ function applyMatch(ratings, placements) {
 			for (const winner of higher) for (const loser of lower) updateWinnerLoser(winner.rating, loser.rating);
 		}
 	}
-	const playedAt = Date.now();
 	for (const group of groups) {
 		for (const item of group.players) {
 			item.rating.games += 1;
@@ -101,12 +100,14 @@ export function refreshSkillRatings(state, venueId) {
 	if (state.redtoothWeek?.demoMode || activePlayers.length > 0 || (state.players ?? []).length < 2) {
 		if (currentEventIndex >= 0) state.skillHistory.splice(currentEventIndex, 1);
 	} else {
-		const ordered = [...(state.players ?? [])]
+		const eliminated = [...(state.players ?? [])].filter((player) => player.eliminated)
+			.sort((a, b) => Number(b.eliminatedAt) - Number(a.eliminatedAt));
+		const ordered = eliminated
 			.filter((player) => !player.guest && Number.isSafeInteger(Number(player.redtoothId)) && Number(player.redtoothId) > 0)
-			.map((player) => ({
+			.map((player, index) => ({
 				redtoothId: Number(player.redtoothId),
 				name: String(player.name ?? 'Player'),
-				position: Number(player.eliminationPosition)
+				position: index + 1
 			}))
 			.filter((player) => Number.isInteger(player.position) && player.position > 0)
 			.sort((a, b) => a.position - b.position);
@@ -116,7 +117,7 @@ export function refreshSkillRatings(state, venueId) {
 		if (placements.length >= 2) {
 			const event = {
 				tournamentId: state.tournamentId,
-				completedAt: Number(state.completedAt) || Date.now(),
+				completedAt: Number(state.skillHistory[currentEventIndex]?.completedAt) || Number(state.completedAt) || Date.now(),
 				placements
 			};
 			if (currentEventIndex >= 0) state.skillHistory[currentEventIndex] = event;
@@ -128,7 +129,7 @@ export function refreshSkillRatings(state, venueId) {
 
 	const ratings = {};
 	const history = [...state.skillHistory].sort((a, b) => Number(a.completedAt) - Number(b.completedAt));
-	for (const event of history) applyMatch(ratings, Array.isArray(event.placements) ? event.placements : []);
+	for (const event of history) applyMatch(ratings, Array.isArray(event.placements) ? event.placements : [], Number(event.completedAt) || Date.now());
 	state.skillRatings = ratings;
 	return getSkillStandings(state);
 }
