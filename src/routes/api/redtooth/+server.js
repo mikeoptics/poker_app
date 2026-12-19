@@ -614,50 +614,37 @@ export async function GET({ url, cookies }) {
 				fetchSeasonTable(Number(venueId), current.season, current.yearId)
 			]);
 			const leaguePlayer = leaguePlayers.find((player) => player.redtoothId === Number(membershipId));
-			const venueState = readVenue(venueId);
-			let skillImport = venueState?.redtoothSkillImport ?? null;
-			let skillImportError = '';
-			const tdSession = getTdSession(cookies);
-			const cachedMemberships = Array.isArray(skillImport?.importedMembershipIds) ? skillImport.importedMembershipIds : [];
-			const importIsStale = !skillImport?.importedAt || Date.now() - Number(skillImport.importedAt) > 24 * 60 * 60 * 1000;
-			if (venueState && tdSession && String(tdSession.venueId) === String(venueId) &&
-				(!cachedMemberships.includes(Number(membershipId)) || importIsStale)) {
-				try {
-					const imported = await importRedtoothPlayerHistory(tdSession, Number(membershipId));
-					const eventsById = new Map((Array.isArray(skillImport?.events) ? skillImport.events : []).map((event) => [event.eventId, event]));
-					for (const event of imported.events) eventsById.set(event.eventId, event);
-					venueState.redtoothSkillImport = {
-						source: 'Redtooth historical finishing positions',
-						importedAt: imported.importedAt,
-						importedMembershipIds: [...new Set([...cachedMemberships, Number(membershipId)])],
-						seasonsChecked: imported.seasonsChecked,
-						seasonsWithActivity: imported.seasonsWithActivity,
-						events: [...eventsById.values()]
-					};
-					skillImport = venueState.redtoothSkillImport;
-					writeVenue(venueId, venueState);
-				} catch (importError) {
-					skillImportError = importError instanceof Error ? importError.message : 'Unable to import Redtooth history.';
-					console.error('Redtooth historical skill import failed:', importError);
-				}
+			const seasonKeys = [];
+			for (let yearId = current.yearId; yearId >= 1; yearId--) {
+				const lastSeason = yearId === current.yearId ? current.season : 4;
+				for (let seasonNumber = lastSeason; seasonNumber >= 1; seasonNumber--) seasonKeys.push({ yearId, season: seasonNumber });
 			}
-			const calculated = calculateSkillRatingsFromEvents(Array.isArray(skillImport?.events) ? skillImport.events : []);
-			const skillRecord = calculated.ratings[String(Number(membershipId))] ?? null;
-			const skillRating = skillRecord ? {
-				rating: Math.max(0, Number(skillRecord.mu) - 3 * Number(skillRecord.sigma)),
-				mu: Number(skillRecord.mu), sigma: Number(skillRecord.sigma),
-				games: Number(skillRecord.games) || 0,
-				provisional: Number(skillRecord.games) < 5
-			} : null;
-			const skillImportStatus = skillRating
-				? 'Imported from Redtooth historical finishing positions'
-				: skillImportError
-					? `Historical import failed: ${skillImportError}`
-					: cachedMemberships.includes(Number(membershipId))
-						? 'No historical finishing positions found'
-						: tdSession && String(tdSession.venueId) !== String(venueId)
-							? 'Log in as Tournament Director for this venue to import history'
-							: 'Tournament Director login required to import historical results';
+			const historicalGraphs = await mapWithConcurrency(seasonKeys, 6, async (item) => ({
+				...item,
+				weeks: item.yearId === current.yearId && item.season === current.season
+					? graphWeeks
+					: await fetchPlayerGraphData(Number(membershipId), item.season, item.yearId)
+			}));
+			// Redtooth's weekly points encode the finishing-place ladder:
+			// 100, 80, 70, 60, 50, 40, 30, 20, 10 = 1st through 9th.
+			// Equal points therefore represent a joint finish.
+			const pointsToPosition = new Map([100, 80, 70, 60, 50, 40, 30, 20, 10].map((points, index) => [points, index + 1]));
+			const historicalResults = historicalGraphs.flatMap((item) => item.weeks
+				.filter((week) => week.points > 0 && pointsToPosition.has(week.points))
+				.map((week) => ({
+					eventId: `${item.yearId}-${item.season}-${week.weekNumber}`,
+					yearId: item.yearId,
+					season: item.season,
+					weekNumber: week.weekNumber,
+					dateLabel: `Week ${week.weekNumber}`,
+					position: pointsToPosition.get(week.points),
+					points: week.points,
+					tied: false,
+					fieldSize: null
+				})))
+				.sort((a, b) => b.yearId - a.yearId || b.season - a.season || b.weekNumber - a.weekNumber);
+			const skillImportStatus = 'Finishing positions read directly from Redtooth weekly points';
+			const skillRating = null;
 			const totalPoints = graphWeeks.reduce((total, week) => total + week.points, 0);
 			const scoringWeeks = graphWeeks.filter((week) => week.points > 0);
 			const bestWeek = graphWeeks.reduce((best, week) => week.points > best.points ? week : best, { weekNumber: null, points: 0 });
@@ -665,26 +652,6 @@ export async function GET({ url, cookies }) {
 				...week,
 				dateLabel: `Week ${week.weekNumber}`
 			}));
-			// The graph endpoint only supplies weekly points. Historical finishing
-			// positions come from the imported Redtooth score pages.
-			const historicalResults = (Array.isArray(skillImport?.events) ? skillImport.events : [])
-				.map((event) => {
-					const placement = (event.placements ?? []).find((item) => Number(item.redtoothId) === Number(membershipId));
-					if (!placement) return null;
-					return {
-						eventId: event.eventId,
-						yearId: Number(event.yearId),
-						season: Number(event.season),
-						weekNumber: Number(event.weekNumber),
-						dateLabel: String(event.dateLabel ?? ''),
-						position: Number(placement.position),
-						points: Number(placement.points) || 0,
-						tied: (event.placements ?? []).filter((item) => Number(item.position) === Number(placement.position)).length > 1,
-						fieldSize: (event.placements ?? []).length
-					};
-				})
-				.filter(Boolean)
-				.sort((a, b) => b.yearId - a.yearId || b.season - a.season || b.weekNumber - a.weekNumber);
 			return json({
 				ok: true,
 				season: current.season,
