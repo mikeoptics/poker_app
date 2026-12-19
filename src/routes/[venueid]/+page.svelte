@@ -1460,6 +1460,9 @@ let showHistoricalLeagueEditor = $state(false);
 
 	/** @param {KeyboardEvent} event */
 	function handleKeyboard(event) {
+		// Preserve the browser's copy shortcut; only unmodified C controls the clock.
+		if (event.ctrlKey && event.key.toLowerCase() === 'c') return;
+
 		if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
 			return;
 		}
