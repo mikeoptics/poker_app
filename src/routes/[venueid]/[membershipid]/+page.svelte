@@ -59,7 +59,7 @@
 		</section>
 
 		<section class="stat-grid" aria-label="Season summary">
-			<article class="stat-card"><span>WEEKS PLAYED</span><strong>{profile.weeksPlaced}</strong></article>
+			<article class="stat-card"><span>WEEKS PLAYED</span><strong>{profile.weeksPlayed}</strong></article>
 			<article class="stat-card"><span>WINS</span><strong>{profile.wins}</strong></article>
 			<article class="stat-card"><span>PODIUMS</span><strong>{profile.podiums}</strong></article>
 			<article class="stat-card"><span>BEST FINISH</span><strong>{profile.bestFinish ? `#${profile.bestFinish}` : '—'}</strong></article>
