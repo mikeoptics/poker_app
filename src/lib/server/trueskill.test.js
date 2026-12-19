@@ -8,7 +8,7 @@ function completed(players, id = 'venue-1-event-1') {
 		players: players.map((player, index) => ({
 			id: index + 1, name: player.name, redtoothId: player.id,
 			guest: Boolean(player.guest), eliminated: true,
-			eliminationPosition: player.position
+			eliminatedAt: players.length - player.position + 1
 		})),
 		redtoothWeek: { gameId: 100 }
 	};
