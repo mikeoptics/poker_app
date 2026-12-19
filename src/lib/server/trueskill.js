@@ -106,6 +106,27 @@ export function getSkillStandings(state) {
 }
 
 
+
+/**
+ * Convert Redtooth weekly points into inferred competition ranks.
+ * Equal scores share the same position; the next position skips the tied places.
+ * e.g. eight higher scores means every player on 10 points is joint 9th.
+ */
+export function rankPlayersByPoints(players = []) {
+	const unique = new Map();
+	for (const player of players) {
+		const id = Number(player.redtoothId);
+		const points = Number(player.points);
+		if (!Number.isSafeInteger(id) || id <= 0 || !Number.isFinite(points) || points < 0) continue;
+		if (!unique.has(id)) unique.set(id, { ...player, redtoothId: id, points });
+	}
+	const ranked = [...unique.values()];
+	return ranked.map((player) => ({
+		...player,
+		position: 1 + ranked.filter((other) => other.points > player.points).length
+	})).sort((a, b) => a.position - b.position || a.redtoothId - b.redtoothId);
+}
+
 /**
  * Calculate ratings exclusively from imported Redtooth finishing-position
  * records. No STACKS tournament state or skillHistory is consulted.
