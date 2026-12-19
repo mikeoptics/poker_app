@@ -430,9 +430,13 @@ async function importRedtoothPlayerHistory(session, membershipId) {
 			return { ...item, participated: graph.some((week) => week.points > 0) };
 		} catch (error) {
 			console.warn('Redtooth historical graph lookup failed:', item, error);
-			return { ...item, participated: false };
+			return { ...item, participated: false, lookupFailed: true };
 		}
 	});
+	const failedSeasonLookups = seasonActivity.filter((item) => item.lookupFailed);
+	if (failedSeasonLookups.length) {
+		throw new Error(`Redtooth could not be checked for ${failedSeasonLookups.length} historical season(s). The import was not marked complete; try again.`);
+	}
 	const activeSeasons = seasonActivity.filter((item) => item.participated);
 	const importedEvents = [];
 	for (const item of activeSeasons) {
@@ -453,7 +457,7 @@ async function importRedtoothPlayerHistory(session, membershipId) {
 					.filter((player) => player.position > 0)
 					.map((player) => ({ redtoothId: player.redtoothId, name: player.name, position: player.position }));
 				if (!placements.some((player) => player.redtoothId === Number(membershipId)) || placements.length < 2) return null;
-				return {
+				return { event: {
 					eventId: `${item.yearId}-${item.season}-${week.gameId}`,
 					gameId: week.gameId,
 					yearId: item.yearId,
@@ -462,13 +466,17 @@ async function importRedtoothPlayerHistory(session, membershipId) {
 					dateLabel: week.dateLabel,
 					completedAt: item.yearId * 10000 + item.season * 100 + week.weekNumber,
 					placements
-				};
+				} };
 			} catch (error) {
 				console.warn('Redtooth historical score-page import failed:', week.gameId, error);
-				return null;
+				return { error };
 			}
 		});
-		importedEvents.push(...events.filter(Boolean));
+		const failedWeekPages = events.filter((result) => result?.error);
+		if (failedWeekPages.length) {
+			throw new Error(`Redtooth failed to return ${failedWeekPages.length} historical score page(s) for season ${item.season}, year ${item.yearId}. The import was not marked complete; try again.`);
+		}
+		importedEvents.push(...events.map((result) => result?.event).filter(Boolean));
 	}
 	return {
 		membershipId: Number(membershipId),
