@@ -2254,67 +2254,71 @@ function startCasting() {
 					</div>
 				</div>
 
-				<section class="home-control-card">
-					<div class="home-control-main">
-						<div>
-							<span class="home-eyebrow">TOURNAMENT</span>
-							<h2>{!tournamentStarted ? 'Not started' : running ? 'Tournament live' : 'Timer paused'}</h2>
-						</div>
-						<span class="home-status" class:status-live={running} class:status-paused={tournamentStarted && !running}>
-							<span></span>{!tournamentStarted ? 'READY' : running ? 'LIVE' : 'PAUSED'}
-						</span>
-					</div>
-					<button class="home-primary-action" type="button" onclick={() => (activeTab = 'timer')}>
-						{!tournamentStarted ? 'Open tournament setup' : 'Return to tournament'} <span>→</span>
-					</button>
-				</section>
+				<div class="home-dashboard-grid">
+					<div class="home-dashboard-controls">
+						<section class="home-control-card">
+							<div class="home-control-main">
+								<div>
+									<span class="home-eyebrow">TOURNAMENT</span>
+									<h2>{!tournamentStarted ? 'Not started' : running ? 'Tournament live' : 'Timer paused'}</h2>
+								</div>
+								<span class="home-status" class:status-live={running} class:status-paused={tournamentStarted && !running}>
+									<span></span>{!tournamentStarted ? 'READY' : running ? 'LIVE' : 'PAUSED'}
+								</span>
+							</div>
+							<button class="home-primary-action" type="button" onclick={() => (activeTab = 'timer')}>
+								{!tournamentStarted ? 'Open tournament setup' : 'Return to tournament'} <span>→</span>
+							</button>
+						</section>
 
-				<section class="home-control-card home-league-card">
-					<div class="home-control-main">
-						<div>
-							<span class="home-eyebrow">REDTOOTH LEAGUE</span>
-							<h2>{redtoothWeek?.demoMode ? 'Demo mode' : redtoothWeek?.label || 'No week selected'}</h2>
-							<p>{redtoothWeek?.demoMode ? 'This tournament will not submit league results.' : redtoothWeek ? 'A Redtooth week is selected for this tournament.' : 'Select a week to record this tournament in the league.'}</p>
-						</div>
+						<section class="home-control-card home-league-card">
+							<div class="home-control-main">
+								<div>
+									<span class="home-eyebrow">REDTOOTH LEAGUE</span>
+									<h2>{redtoothWeek?.demoMode ? 'Demo mode' : redtoothWeek?.label || 'No week selected'}</h2>
+									<p>{redtoothWeek?.demoMode ? 'This tournament will not submit league results.' : redtoothWeek ? 'A Redtooth week is selected for this tournament.' : 'Select a week to record this tournament in the league.'}</p>
+								</div>
+							</div>
+							<button class="home-secondary-action" type="button" onclick={() => { weeklyWorkflowDismissed = false; showHistoricalLeagueEditor = false; }}>
+								{redtoothWeek ? 'Change week' : 'Select week'} <span>→</span>
+							</button>
+						</section>
 					</div>
-					<button class="home-secondary-action" type="button" onclick={() => { weeklyWorkflowDismissed = false; showHistoricalLeagueEditor = false; }}>
-						{redtoothWeek ? 'Change week' : 'Select week'} <span>→</span>
-					</button>
-				</section>
 
-				<section class="home-control-card home-standings-card">
-					<div class="home-standings-heading">
-						<div>
-							<span class="home-eyebrow">CURRENT STANDINGS</span>
-							<h2>Redtooth leaderboard</h2>
+					<section class="home-control-card home-standings-card">
+						<div class="home-standings-heading">
+							<div>
+								<span class="home-eyebrow">CURRENT STANDINGS</span>
+								<h2>Redtooth leaderboard</h2>
+							</div>
+							{#if redtoothFetchedAt}
+								<span class="home-updated">Updated {new Date(redtoothFetchedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+							{/if}
 						</div>
-						{#if redtoothFetchedAt}
-							<span class="home-updated">Updated {new Date(redtoothFetchedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+						{#if dashboardStandings.length}
+							<div class="home-standings-table-wrap">
+								<table class="home-standings-table">
+									<thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Games</th><th scope="col">Points</th></tr></thead>
+									<tbody>
+										{#each dashboardStandings as row}
+											<tr>
+												<td>{row.position}</td>
+												<td>
+													<span class="home-standing-name">{row.name}</span>
+													{#if row.qualification}<span class="home-qualification">{row.qualification === 'regional' ? 'Regional' : 'Playoff'}</span>{/if}
+												</td>
+												<td>{row.games}</td>
+												<td class="home-standing-points">{row.points}</td>
+											</tr>
+										{/each}
+									</tbody>
+								</table>
+							</div>
+						{:else}
+							<p class="home-standings-message">Waiting for league standings…</p>
 						{/if}
-					</div>
-					{#if dashboardStandings.length}
-						<div class="home-standings-table-wrap">
-							<table class="home-standings-table">
-								<thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">Games</th><th scope="col">Points</th></tr></thead>
-								<tbody>
-									{#each dashboardStandings as row}
-										<tr>
-										<td>{row.position}</td>
-										<td>
-											<span class="home-standing-name">{row.name}</span>
-											{#if row.qualification}<span class="home-qualification">{row.qualification === 'regional' ? 'Regional' : 'Playoff'}</span>{/if}
-										</td>
-										<td>{row.games}</td>
-										<td class="home-standing-points">{row.points}</td>
-									</tr>
-								{/each}
-								</tbody>
-							</table>
-						</div>
-					{:else}
-						<p class="home-standings-message">Waiting for league standings…</p>
-					{/if}
-				</section>
+					</section>
+				</div>
 			</section>
 		{:else if activeTab === 'timer'}
 			<section
@@ -4109,8 +4113,12 @@ function startCasting() {
 	}
 
   /* Minimal venue dashboard */
-  .home-dashboard { width:100%; max-width:900px; margin:0 auto; padding:8px 0 28px; display:flex; flex-direction:column; gap:14px; box-sizing:border-box; }
+  .home-dashboard { width:100%; max-width:1400px; margin:0 auto; padding:8px 0 28px; display:flex; flex-direction:column; gap:14px; box-sizing:border-box; }
   .home-dashboard-heading { padding:8px 2px 5px; }
+  .home-dashboard-grid { display:grid; grid-template-columns:minmax(280px,0.78fr) minmax(0,1.22fr); align-items:stretch; gap:14px; min-height:0; }
+  .home-dashboard-controls { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .home-dashboard-controls > .home-control-card { flex:0 0 auto; }
+  .home-dashboard-grid > .home-standings-card { min-width:0; min-height:520px; }
   .home-dashboard-heading h1 { margin:5px 0 0; color:#F1EEE9; font-size:clamp(24px,3vw,32px); font-weight:650; letter-spacing:-.035em; }
   .home-eyebrow { color:#AAA5A0; font-size:10px; font-weight:750; letter-spacing:.12em; }
   .home-control-card { padding:19px 20px; border:1px solid #38363b; border-radius:10px; background:#222225; }
@@ -4130,7 +4138,7 @@ function startCasting() {
   .home-standings-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:12px; }
   .home-standings-heading h2 { margin:5px 0 0; color:#F1EEE9; font-size:18px; font-weight:600; }
   .home-updated { color:#858087; font-size:10px; white-space:nowrap; }
-  .home-standings-table-wrap { max-height:440px; overflow:auto; border-top:1px solid #38363b; }
+  .home-standings-table-wrap { max-height:calc(100vh - 245px); min-height:440px; overflow:auto; border-top:1px solid #38363b; }
   .home-standings-table { width:100%; border-collapse:collapse; text-align:left; }
   .home-standings-table th { position:sticky; top:0; z-index:1; padding:9px 8px; background:#222225; color:#858087; font-size:9px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; }
   .home-standings-table td { padding:10px 8px; border-top:1px solid #343237; color:#AAA5A0; font-size:11px; font-variant-numeric:tabular-nums; }
@@ -4140,6 +4148,11 @@ function startCasting() {
   .home-qualification { display:inline-block; margin-left:7px; padding:2px 5px; border-radius:3px; background:#302629; color:#d9a196; font-size:8px; font-weight:700; text-transform:uppercase; }
   .home-standing-points { color:#F1EEE9!important; font-weight:650; }
   .home-standings-message { margin:12px 0; color:#AAA5A0; font-size:12px; line-height:1.5; }
+  @media (max-width:900px) {
+    .home-dashboard-grid { grid-template-columns:minmax(0,1fr); }
+    .home-dashboard-grid > .home-standings-card { min-height:0; }
+    .home-standings-table-wrap { max-height:55vh; min-height:260px; }
+  }
   @media (max-width:700px) {
     .home-dashboard { gap:10px; padding-top:2px; }
     .home-control-card { padding:16px; }
