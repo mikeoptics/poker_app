@@ -163,3 +163,24 @@ export function getSkillStandings(state) {
 		.sort((a, b) => b.rating - a.rating || b.mu - a.mu || a.name.localeCompare(b.name))
 		.map((item, index) => ({ ...item, position: index + 1 }));
 }
+
+
+/**
+ * Calculate ratings exclusively from imported Redtooth finishing-position
+ * records. No STACKS tournament state or skillHistory is consulted.
+ * @param {Array<{completedAt?: number, yearId?: number, season?: number, weekNumber?: number, placements: Array<{redtoothId:number|string,name?:string,position:number}>}>} events
+ */
+export function calculateSkillRatingsFromEvents(events = []) {
+	const ratings = {};
+	const orderedEvents = [...events].sort((a, b) => {
+		const order = (event) => Number(event.yearId || 0) * 10000 + Number(event.season || 0) * 100 + Number(event.weekNumber || 0);
+		return order(a) - order(b) || Number(a.completedAt || 0) - Number(b.completedAt || 0);
+	});
+	for (const event of orderedEvents) {
+		applyMatch(ratings, Array.isArray(event.placements) ? event.placements : [], Number(event.completedAt) || Date.now());
+	}
+	return {
+		ratings,
+		standings: getSkillStandings({ skillRatings: ratings })
+	};
+}
