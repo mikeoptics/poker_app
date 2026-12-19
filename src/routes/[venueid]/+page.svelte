@@ -3958,6 +3958,46 @@ function startCasting() {
 	}
 
 
+
+	/* Desktop containment: keep the timer within the app column rather than
+	   expanding to 100vw (which includes the scrollbar on desktop browsers). */
+	.director-dashboard {
+		width: 100% !important;
+		max-width: 100% !important;
+		margin-left: 0 !important;
+		margin-right: 0 !important;
+		min-width: 0;
+	}
+	.director-players,
+	.director-player-list,
+	.director-player-swipe,
+	.director-player-row,
+	.director-player-identity {
+		min-width: 0;
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+	.director-player-row {
+		width: 100%;
+	}
+	.director-player-identity strong {
+		flex: 1 1 auto;
+		min-width: 0;
+		max-width: 100%;
+		overflow-wrap: anywhere;
+		word-break: break-word;
+	}
+	/* Give the desktop action toolbar a consistent inset from the viewport edge. */
+	.header {
+		box-sizing: border-box;
+		padding: 0 18px 12px;
+	}
+	@media (max-width: 700px) {
+		.header {
+			padding: 0 12px 12px;
+		}
+	}
+
   /* Keep control labels crisp and medium-weight across platforms. */
   button { font-family: inherit; font-weight: 600; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 </style>
