@@ -118,7 +118,7 @@
 	.membership { color:#858087; font-size:11px; }
 	.back-button { display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:0 13px; border:1px solid #514047; border-radius:6px; background:#302629; color:#E0B1A6; font-size:11px; text-decoration:none; }
 	.back-button:hover { border-color:#765149; background:#392d30; }
-	.stat-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+	.stat-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; }
 	.stat-card,.results-card,.state-card { border:1px solid #38363b; border-radius:9px; background:#222225; }
 	.stat-card { display:flex; flex-direction:column; gap:12px; padding:16px; }
 	.stat-card span { color:#858087; font-size:9px; font-weight:750; letter-spacing:.1em; }
