@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { getTdSession } from '#lib/server/td-auth.js';
-import { listVenueIds, readVenue, writeVenue } from '#lib/server/database.js';
+import { getNetworkMembershipVenueCount, listVenueIds, readNetworkRating, readVenue, writeVenue } from '#lib/server/database.js';
 import { calculateSkillRatingsFromEvents, rankPlayersByPoints } from '#lib/server/trueskill.js';
 
 const REDTOOTH_VENUE_SEARCH_URL = 'https://www.redtoothpoker.com/venues/find_ajax/';
@@ -670,18 +670,17 @@ export async function GET({ url, cookies }) {
 				provisional: Number(skillRecord.games) < 5
 			} : null;
 			const skillImportStatus = skillRating ? 'Calculated from venue-wide Redtooth tournament fields' : 'Not enough full-field Redtooth data yet';
-			const globalHistory = await buildGlobalSkillEvents(Number(membershipId), historicalGraphs);
-			const globalCalculated = calculateSkillRatingsFromEvents(globalHistory.events);
-			const globalRecord = globalCalculated.ratings[String(Number(membershipId))] ?? null;
-			const globalStanding = globalCalculated.standings.find((item) => item.redtoothId === Number(membershipId)) ?? null;
+			// Global ratings are calculated by the persistent network scanner, not
+			// by making thousands of Redtooth requests during a player-profile visit.
+			const globalRecord = readNetworkRating(Number(membershipId));
 			const globalSkillRating = globalRecord ? {
-				rating: Math.max(0, Number(globalRecord.mu) - 3 * Number(globalRecord.sigma)),
-				mu: Number(globalRecord.mu),
-				sigma: Number(globalRecord.sigma),
+				rating: Number(globalRecord.rating) || 0,
+				mu: Number(globalRecord.mu) || 0,
+				sigma: Number(globalRecord.sigma) || 0,
 				games: Number(globalRecord.games) || 0,
-				provisional: Number(globalRecord.games) < 5,
-				position: globalStanding?.position ?? null,
-				venueCount: globalHistory.venueCount
+				provisional: Boolean(globalRecord.provisional),
+				position: Number(globalRecord.position) || null,
+				venueCount: getNetworkMembershipVenueCount(Number(membershipId))
 			} : null;
 			const totalPoints = graphWeeks.reduce((total, week) => total + week.points, 0);
 			const scoringWeeks = graphWeeks.filter((week) => week.points > 0);
