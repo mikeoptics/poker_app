@@ -93,6 +93,15 @@ The receiver must be reachable by the Chromecast over HTTPS. A local `localhost`
 - The event hub is in-process. Run one persistent Node server for this architecture; separate Node instances do not share event notifications.
 - Keep the Mac awake and the Node server running while tournaments are in progress. SQLite is the durable source of truth; imported JSON files are retained as backups.
 
+## Redtooth network database
+
+- The backend discovers public Redtooth venues by checking every four-digit ID from `0000` to `9999`. Valid venue IDs and names are stored in the network database.
+- It refreshes each discovered venue's current-season league table and linked player graphs, then recalculates the shared STACKS Global Rating.
+- The first request to the persistent Node server starts the initial scan. Later updates run every seven days; the venue directory is rediscovered every 30 days.
+- Scan progress, retryable failures, player identities, venue memberships, weekly finishes and calculated ratings are persisted in `.data/poker.sqlite`. Interrupted scans resume from their saved cursor.
+- Admin users can see network scan status and start a scan from `/admin`.
+- The initial import begins with the active Redtooth season. Earlier seasons are not automatically backfilled; ratings accumulate from the first completed network scan onwards.
+
 ## SQLite persistence and JSON migration
 
 - The first server start imports valid `.data/venues/<venueid>.json` files into `.data/poker.sqlite` in a single SQLite transaction.
