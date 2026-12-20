@@ -211,3 +211,121 @@ export function readTdSession(sessionHash) {
 export function deleteTdSession(sessionHash) {
 	database.prepare('DELETE FROM td_sessions WHERE session_hash = ?').run(sessionHash);
 }
+
+
+const networkSetState = database.prepare(`INSERT INTO network_scan_state (state_key, state_value, updated_at)
+	VALUES (?, ?, ?) ON CONFLICT(state_key) DO UPDATE SET state_value=excluded.state_value, updated_at=excluded.updated_at`);
+export function getNetworkScanState(key, fallback = null) {
+	const row = database.prepare('SELECT state_value FROM network_scan_state WHERE state_key = ?').get(String(key));
+	return row ? String(row.state_value) : fallback;
+}
+export function setNetworkScanState(key, value) {
+	networkSetState.run(String(key), String(value), Date.now());
+}
+export function seedNetworkVenues(venues) {
+	const insert = database.prepare(`INSERT INTO network_venues (venue_id, venue_name, active)
+		VALUES (?, ?, 1) ON CONFLICT(venue_id) DO UPDATE SET venue_name=excluded.venue_name, active=1`);
+	database.exec('BEGIN IMMEDIATE');
+	try {
+		for (const venue of venues) insert.run(String(venue.id).padStart(4, '0'), String(venue.name || 'Redtooth venue'));
+		database.exec('COMMIT');
+	} catch (error) { database.exec('ROLLBACK'); throw error; }
+	return Number(database.prepare('SELECT COUNT(*) AS count FROM network_venues WHERE active=1').get().count);
+}
+export function getNetworkVenueCount() {
+	return Number(database.prepare('SELECT COUNT(*) AS count FROM network_venues WHERE active=1').get().count);
+}
+export function listNetworkVenues(limit = 100, offset = 0) {
+	return database.prepare('SELECT venue_id AS venueId, venue_name AS venueName FROM network_venues WHERE active=1 ORDER BY venue_id LIMIT ? OFFSET ?').all(limit, offset)
+		.map((row) => ({ venueId: String(row.venueId), venueName: String(row.venueName) }));
+}
+export function updateNetworkVenue(venueId, error = null) {
+	database.prepare('UPDATE network_venues SET last_scanned_at=?, last_error=? WHERE venue_id=?')
+		.run(Date.now(), error ? String(error).slice(0, 500) : null, String(venueId));
+}
+export function saveNetworkRoster(venueId, players) {
+	const now = Date.now();
+	const playerUpsert = database.prepare(`INSERT INTO network_players (membership_id, name, last_seen_at) VALUES (?, ?, ?)
+		ON CONFLICT(membership_id) DO UPDATE SET name=excluded.name, last_seen_at=excluded.last_seen_at`);
+	const membershipUpsert = database.prepare(`INSERT INTO network_memberships (venue_id, membership_id, first_seen_at, last_seen_at)
+		VALUES (?, ?, ?, ?) ON CONFLICT(venue_id, membership_id) DO UPDATE SET last_seen_at=excluded.last_seen_at`);
+	database.exec('BEGIN IMMEDIATE');
+	try {
+		for (const player of players) {
+			const id = Number(player.redtoothId);
+			if (!Number.isSafeInteger(id) || id <= 0) continue;
+			playerUpsert.run(id, String(player.name || `Player ${id}`), now);
+			membershipUpsert.run(String(venueId), id, now, now);
+		}
+		database.exec('COMMIT');
+	} catch (error) { database.exec('ROLLBACK'); throw error; }
+}
+export function saveNetworkGraph(venueId, membershipId, yearId, season, weeks) {
+	database.prepare(`INSERT INTO network_player_graphs (venue_id, membership_id, year_id, season, graph_json, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(venue_id, membership_id, year_id, season)
+		DO UPDATE SET graph_json=excluded.graph_json, updated_at=excluded.updated_at`)
+		.run(String(venueId), Number(membershipId), Number(yearId), Number(season), JSON.stringify(weeks), Date.now());
+}
+export function saveNetworkFinishes(venueId, yearId, season, weekNumber, placements) {
+	const stmt = database.prepare(`INSERT INTO network_finishes
+		(venue_id, year_id, season, week_number, membership_id, player_name, points, position, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(venue_id, year_id, season, week_number, membership_id)
+		DO UPDATE SET player_name=excluded.player_name, points=excluded.points, position=excluded.position, updated_at=excluded.updated_at`);
+	const now = Date.now();
+	database.exec('BEGIN IMMEDIATE');
+	try {
+		for (const item of placements) stmt.run(String(venueId), Number(yearId), Number(season), Number(weekNumber),
+			Number(item.redtoothId), String(item.name || 'Player'), Number(item.points), Number(item.position), now);
+		database.exec('COMMIT');
+	} catch (error) { database.exec('ROLLBACK'); throw error; }
+}
+export function getNetworkRatingEvents() {
+	const rows = database.prepare(`SELECT venue_id AS venueId, year_id AS yearId, season, week_number AS weekNumber,
+		membership_id AS redtoothId, player_name AS name, position
+		FROM network_finishes ORDER BY year_id, season, week_number, venue_id, position`).all();
+	const events = new Map();
+	for (const row of rows) {
+		const key = `${row.venueId}-${row.yearId}-${row.season}-${row.weekNumber}`;
+		if (!events.has(key)) events.set(key, { eventId: key, venueId: String(row.venueId), yearId: Number(row.yearId),
+			season: Number(row.season), weekNumber: Number(row.weekNumber), placements: [] });
+		events.get(key).placements.push({ redtoothId: Number(row.redtoothId), name: String(row.name), position: Number(row.position) });
+	}
+	return [...events.values()];
+}
+export function saveNetworkRatings(ratings) {
+	const stmt = database.prepare(`INSERT INTO network_ratings (membership_id, name, rating_json, calculated_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT(membership_id) DO UPDATE SET name=excluded.name, rating_json=excluded.rating_json, calculated_at=excluded.calculated_at`);
+	const now = Date.now();
+	database.exec('BEGIN IMMEDIATE');
+	try {
+		for (const rating of ratings) stmt.run(Number(rating.redtoothId), String(rating.name || 'Player'), JSON.stringify(rating), now);
+		database.exec('COMMIT');
+	} catch (error) { database.exec('ROLLBACK'); throw error; }
+}
+export function readNetworkRating(membershipId) {
+	const row = database.prepare('SELECT rating_json FROM network_ratings WHERE membership_id=?').get(Number(membershipId));
+	return row ? JSON.parse(String(row.rating_json)) : null;
+}
+export function createNetworkScanRun(phase, venueTotal) {
+	const result = database.prepare(`INSERT INTO network_scan_runs (started_at, status, phase, venues_total)
+		VALUES (?, 'running', ?, ?)`).run(Date.now(), String(phase), Number(venueTotal));
+	return Number(result.lastInsertRowid);
+}
+export function updateNetworkScanRun(id, values = {}) {
+	const fields = ['status','phase','venues_total','venues_scanned','players_seen','graphs_updated','error_count','last_error','finished_at'];
+	const sets = [], params = [];
+	for (const field of fields) if (Object.hasOwn(values, field)) { sets.push(field + '=?'); params.push(values[field]); }
+	if (!sets.length) return;
+	params.push(Number(id));
+	database.prepare('UPDATE network_scan_runs SET ' + sets.join(', ') + ' WHERE id=?').run(...params);
+}
+export function getLatestNetworkScanRun() {
+	const row = database.prepare('SELECT * FROM network_scan_runs ORDER BY id DESC LIMIT 1').get();
+	return row ? { id: Number(row.id), startedAt: Number(row.started_at), finishedAt: row.finished_at ? Number(row.finished_at) : null,
+		status: String(row.status), phase: String(row.phase), venuesTotal: Number(row.venues_total), venuesScanned: Number(row.venues_scanned),
+		playersSeen: Number(row.players_seen), graphsUpdated: Number(row.graphs_updated), errorCount: Number(row.error_count), lastError: row.last_error || '' } : null;
+}
+export function getNetworkPlayerCount() {
+	return Number(database.prepare('SELECT COUNT(*) AS count FROM network_players').get().count);
+}
