@@ -161,7 +161,8 @@ async function recalculateRatings() {
 
 async function runNetworkScan() {
 	const season = getSeason();
-	const hasDirectory = getNetworkVenueCount() > 0 && getNetworkScanState('directory_completed_at');
+	const lastDirectoryScan = Number(getNetworkScanState('last_directory_scan_at', '0'));
+	const hasDirectory = getNetworkVenueCount() > 0 && getNetworkScanState('directory_completed_at') && Date.now() - lastDirectoryScan < 30 * DAY;
 	const phase = hasDirectory ? 'venues' : 'directory';
 	const runId = createNetworkScanRun(phase, hasDirectory ? getNetworkVenueCount() : DIRECTORY_SIZE);
 	setNetworkScanState('scan_status', 'running');
@@ -214,7 +215,7 @@ export function startNetworkScan(force = false) {
 	if (!force && lastSuccess && Date.now() - lastSuccess < 7 * DAY) return getNetworkScanStatus();
 	activePromise = runNetworkScan().catch((error) => {
 		console.error('STACKS Redtooth network scan failed:', error);
-	}).finally(() => { activePromise = null; });
+	}).finally(() => { activePromise = null; scheduleNextScan(); });
 	return getNetworkScanStatus();
 }
 
@@ -250,7 +251,7 @@ export function ensureNetworkScheduler() {
 	// Resume an interrupted scan after a server restart; otherwise run at the weekly cadence.
 	if (getNetworkScanState('scan_status') === 'running' || getNetworkScanState('scan_status') === 'error') startNetworkScan(true);
 	else if (!Number(getNetworkScanState('last_success_at', '0')) || Date.now() - Number(getNetworkScanState('last_success_at', '0')) >= 7 * DAY) startNetworkScan(false);
-	scheduleNextScan();
+	else scheduleNextScan();
 }
 
 export function getStoredGlobalRating(membershipId) {
