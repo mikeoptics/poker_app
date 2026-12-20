@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	/** @type {any} */
 	let scan = $state({ status: 'idle', venues: [], checked: 0, nextId: 1, currentWeek: 1, scanning: false, lastError: '' });
+	/** @type {any} */
 	let network = $state({ status: 'idle', venueCount: 0, playerCount: 0, lastSuccessAt: null, run: null, active: false });
 	let loading = $state(true);
 	let error = $state('');
