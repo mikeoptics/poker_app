@@ -497,7 +497,7 @@ async function buildGlobalSkillEvents(membershipId, historicalGraphs) {
 				const placements = rankPlayersByPoints(points);
 				if (placements.length < 2) continue;
 				events.push({
-					eventId: ${venueId}-${season.yearId}-${season.season}-${weekNumber},
+					eventId: String(venueId) + '-' + season.yearId + '-' + season.season + '-' + weekNumber,
 					venueId: String(venueId),
 					yearId: season.yearId,
 					season: season.season,
