@@ -329,3 +329,7 @@ export function getLatestNetworkScanRun() {
 export function getNetworkPlayerCount() {
 	return Number(database.prepare('SELECT COUNT(*) AS count FROM network_players').get().count);
 }
+
+export function getNetworkMembershipVenueCount(membershipId) {
+	return Number(database.prepare('SELECT COUNT(*) AS count FROM network_memberships WHERE membership_id=?').get(Number(membershipId)).count);
+}
