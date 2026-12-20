@@ -9,8 +9,8 @@ import { calculateSkillRatingsFromEvents } from './trueskill.js';
 const BASE = 'https://www.redtoothpoker.com';
 const DIRECTORY_SIZE = 10000;
 const DIRECTORY_CONCURRENCY = 8;
-const VENUE_BATCH_SIZE = 8;
-const GRAPH_CONCURRENCY = 5;
+const VENUE_BATCH_SIZE = 6;
+const GRAPH_CONCURRENCY = 3;
 const REQUEST_TIMEOUT = 15000;
 const DAY = 86400000;
 
@@ -44,7 +44,10 @@ function stripHtml(value) {
 }
 
 async function request(url, body = null) {
-	const response = await fetch(url, {
+	let lastError;
+	for (let attempt = 0; attempt < 3; attempt++) {
+		try {
+		const response = await fetch(url, {
 		method: body ? 'POST' : 'GET',
 		headers: { 'User-Agent': 'Mozilla/5.0 (compatible; STACKS/1.0)', ...(body ? {
 			'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
@@ -53,8 +56,22 @@ async function request(url, body = null) {
 		...(body ? { body: new URLSearchParams(body) } : {}),
 		signal: AbortSignal.timeout(REQUEST_TIMEOUT)
 	});
-	if (!response.ok) throw new Error(`Redtooth HTTP ${response.status}`);
-	return response;
+		if (!response.ok) {
+			if ((response.status === 429 || response.status >= 500) && attempt < 2) {
+				const retryAfter = Number(response.headers.get('retry-after'));
+				await new Promise((resolve) => setTimeout(resolve, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 500 * (attempt + 1)));
+				continue;
+			}
+			throw new Error(`Redtooth HTTP ${response.status}`);
+		}
+		return response;
+		} catch (error) {
+			lastError = error;
+			if (attempt >= 2) break;
+			await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+		}
+	}
+	throw lastError instanceof Error ? lastError : new Error('Redtooth request failed.');
 }
 
 async function discoverVenue(id) {
@@ -176,7 +193,7 @@ async function runNetworkScan() {
 		let offset = Number(getNetworkScanState('venue_cursor', '0'));
 		while (offset < total) {
 			const batch = listNetworkVenues(VENUE_BATCH_SIZE, offset);
-			const results = await mapLimit(batch, 3, (venue) => scanVenue(venue, season, runId));
+			const results = await mapLimit(batch, 2, (venue) => scanVenue(venue, season, runId));
 			for (let index = 0; index < results.length; index++) {
 				const result = results[index];
 				if (result?.error) {
