@@ -75,6 +75,7 @@
 			<article class="stat-card"><span>BEST WEEK NUMBER</span><strong>{profile.bestWeekNumber ? `#${profile.bestWeekNumber}` : '—'}</strong></article>
 			<article class="stat-card"><span>LEAGUE POSITION</span><strong>{profile.leaguePosition ? `#${profile.leaguePosition}` : '—'}</strong></article>
 			<article class="stat-card skill-card"><span>STACKS SKILL RATING</span><strong>{profile.skillRating ? Math.round(profile.skillRating.rating) : '—'}</strong><small>{profile.skillRating ? `${profile.skillRating.games} tournaments${profile.skillRating.provisional ? ' · provisional' : ''}` : (profile.skillImportStatus ?? 'Not enough full-field data')}</small></article>
+			<article class="stat-card global-skill-card"><span>STACKS GLOBAL RATING</span><strong>{profile.globalSkillRating ? Math.round(profile.globalSkillRating.rating) : '—'}</strong><small>{profile.globalSkillRating ? `#${profile.globalSkillRating.position} · ${profile.globalSkillRating.games} tournaments · ${profile.globalSkillRating.venueCount} venues${profile.globalSkillRating.provisional ? ' · provisional' : ''}` : 'Not enough cross-venue data yet'}</small></article>
 		</section>
 
 		<section class="results-card">
@@ -151,7 +152,7 @@
 	.stat-card { display:flex; flex-direction:column; gap:12px; padding:16px; }
 	.stat-card span { color:#858087; font-size:9px; font-weight:750; letter-spacing:.1em; }
 	.stat-card strong { color:#F1EEE9; font-size:26px; font-weight:650; font-variant-numeric:tabular-nums; }
-	.stat-card small { color:#858087; font-size:10px; }
+	.stat-card small { color:#858087; font-size:10px; line-height:1.45; }
 	.results-card { margin-top:16px; padding:20px; }
 	.section-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding-bottom:15px; }
 	h2 { margin:5px 0 0; font-size:19px; font-weight:600; }
