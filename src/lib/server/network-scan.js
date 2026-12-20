@@ -1,7 +1,7 @@
 import {
 	createNetworkScanRun, getLatestNetworkScanRun, getNetworkPlayerCount, getNetworkScanState,
 	getNetworkVenueCount, getNetworkRatingEvents, listNetworkVenues, readNetworkRating,
-	saveNetworkFinishes, saveNetworkGraph, saveNetworkRatings, saveNetworkRoster,
+	replaceNetworkVenueSeasonFinishes, saveNetworkFinishes, saveNetworkGraph, saveNetworkRatings, saveNetworkRoster,
 	seedNetworkVenues, setNetworkScanState, updateNetworkScanRun, updateNetworkVenue
 } from './database.js';
 import { calculateSkillRatingsFromEvents } from './trueskill.js';
@@ -158,12 +158,20 @@ async function scanVenue(venue, season, runId) {
 	});
 	const successful = graphResults.filter((item) => item && !item.error);
 	const weekNumbers = new Set(successful.flatMap((player) => player.weeks.filter((week) => week.points > 0).map((week) => week.weekNumber)));
+	const weeklyFinishes = [];
 	for (const weekNumber of weekNumbers) {
 		const placements = rankWeek(successful.map((player) => ({
 			redtoothId: player.redtoothId, name: player.name,
 			points: Number(player.weeks.find((week) => week.weekNumber === weekNumber)?.points ?? 0)
 		})));
-		if (placements.length > 1) saveNetworkFinishes(venue.venueId, season.yearId, season.season, weekNumber, placements);
+		if (placements.length > 1) weeklyFinishes.push({ weekNumber, placements });
+	}
+	// Only replace the season snapshot when every roster graph was retrieved.
+	// A partial Redtooth outage must not erase previously collected finishes.
+	if (successful.length === players.length) {
+		replaceNetworkVenueSeasonFinishes(venue.venueId, season.yearId, season.season, weeklyFinishes);
+	} else {
+		for (const week of weeklyFinishes) saveNetworkFinishes(venue.venueId, season.yearId, season.season, week.weekNumber, week.placements);
 	}
 	updateNetworkVenue(venue.venueId);
 	return { players: players.length, graphs: successful.length, errors: graphResults.filter((item) => item?.error).length };
