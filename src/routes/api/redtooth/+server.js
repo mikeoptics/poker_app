@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { getTdSession } from '#lib/server/td-auth.js';
-import { readVenue, writeVenue } from '#lib/server/database.js';
+import { listVenueIds, readVenue, writeVenue } from '#lib/server/database.js';
 import { calculateSkillRatingsFromEvents, rankPlayersByPoints } from '#lib/server/trueskill.js';
 
 const REDTOOTH_VENUE_SEARCH_URL = 'https://www.redtoothpoker.com/venues/find_ajax/';
@@ -455,6 +455,63 @@ async function buildVenueSkillEvents(venueId, historicalGraphs) {
 	return events;
 }
 
+/**
+ * Build one shared rating history from every venue registered in this STACKS
+ * installation where this player appears in the Redtooth season table.
+ * Events are keyed by venue + season + week so separate venue tournaments are
+ * retained as separate competitions rather than accidentally collapsed.
+ */
+async function buildGlobalSkillEvents(membershipId, historicalGraphs) {
+	const venueIds = listVenueIds();
+	const activeSeasons = historicalGraphs
+		.filter((item) => item.weeks.some((week) => week.points > 0))
+		.map((item) => ({ ...item, targetMembershipId: Number(membershipId) }));
+	const events = [];
+	const participatingVenueIds = new Set();
+
+	for (const venueId of venueIds) {
+		for (const season of activeSeasons) {
+			const seasonPlayers = await fetchSeasonTable(venueId, season.season, season.yearId);
+			const roster = seasonPlayers.filter((player) =>
+				Number.isSafeInteger(Number(player.redtoothId)) && Number(player.redtoothId) > 0
+			);
+			if (!roster.some((player) => Number(player.redtoothId) === Number(membershipId))) continue;
+			participatingVenueIds.add(String(venueId));
+
+			const playerGraphs = await mapWithConcurrency(roster, 6, async (player) => ({
+				redtoothId: Number(player.redtoothId),
+				name: player.name,
+				weeks: Number(player.redtoothId) === Number(membershipId)
+					? season.weeks
+					: await fetchPlayerGraphData(player.redtoothId, season.season, season.yearId)
+			}));
+			const weekNumbers = new Set(playerGraphs.flatMap((player) =>
+				player.weeks.filter((week) => week.points > 0).map((week) => week.weekNumber)
+			));
+			for (const weekNumber of weekNumbers) {
+				const points = playerGraphs.map((player) => ({
+					redtoothId: player.redtoothId,
+					name: player.name,
+					points: Number(player.weeks.find((week) => week.weekNumber === weekNumber)?.points ?? 0)
+				})).filter((player) => player.points > 0);
+				const placements = rankPlayersByPoints(points);
+				if (placements.length < 2) continue;
+				events.push({
+					eventId: ${venueId}-${season.yearId}-${season.season}-${weekNumber},
+					venueId: String(venueId),
+					yearId: season.yearId,
+					season: season.season,
+					weekNumber,
+					completedAt: season.yearId * 10000 + season.season * 100 + weekNumber,
+					rankingSource: 'Redtooth weekly points across STACKS network venues',
+					placements
+				});
+			}
+		}
+	}
+	return { events, venueCount: participatingVenueIds.size };
+}
+
 async function getDirectorWeeks(session) {
 	const current = getRedtoothSeason();
 	const response = await redtoothDirectorRequest(REDTOOTH_WEEKS_URL, session.cookie, { season: String(current.season), yearid: String(current.yearId), dataType: 'html' });
@@ -613,6 +670,19 @@ export async function GET({ url, cookies }) {
 				provisional: Number(skillRecord.games) < 5
 			} : null;
 			const skillImportStatus = skillRating ? 'Calculated from venue-wide Redtooth tournament fields' : 'Not enough full-field Redtooth data yet';
+			const globalHistory = await buildGlobalSkillEvents(Number(membershipId), historicalGraphs);
+			const globalCalculated = calculateSkillRatingsFromEvents(globalHistory.events);
+			const globalRecord = globalCalculated.ratings[String(Number(membershipId))] ?? null;
+			const globalStanding = globalCalculated.standings.find((item) => item.redtoothId === Number(membershipId)) ?? null;
+			const globalSkillRating = globalRecord ? {
+				rating: Math.max(0, Number(globalRecord.mu) - 3 * Number(globalRecord.sigma)),
+				mu: Number(globalRecord.mu),
+				sigma: Number(globalRecord.sigma),
+				games: Number(globalRecord.games) || 0,
+				provisional: Number(globalRecord.games) < 5,
+				position: globalStanding?.position ?? null,
+				venueCount: globalHistory.venueCount
+			} : null;
 			const totalPoints = graphWeeks.reduce((total, week) => total + week.points, 0);
 			const scoringWeeks = graphWeeks.filter((week) => week.points > 0);
 			const bestWeek = graphWeeks.reduce((best, week) => week.points > best.points ? week : best, { weekNumber: null, points: 0 });
@@ -633,7 +703,8 @@ export async function GET({ url, cookies }) {
 					bestWeekNumber: bestWeek.weekNumber,
 					leaguePosition: leaguePlayer?.position ?? null,
 					skillRating,
-					skillImportStatus
+					skillImportStatus,
+					globalSkillRating
 				},
 				weeks,
 				historicalResults
