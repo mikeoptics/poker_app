@@ -279,7 +279,6 @@ function scheduleNextScan() {
 	const delay = Math.max(30000, dueAt - Date.now());
 	scheduledTimer = setTimeout(() => {
 		startNetworkScan(true);
-		scheduleNextScan();
 	}, delay);
 	scheduledTimer.unref?.();
 }
