@@ -24,11 +24,15 @@ The venue rating is calculated from full weekly fields at the player's current v
 
 ## STACKS Global Rating
 
-The global rating uses the same TrueSkill-style model, but builds a single shared history from every venue registered in this STACKS installation where the player appears in a Redtooth season table. This calibrates players against a common pool rather than comparing independently calculated venue scores.
+The global rating uses the same TrueSkill-style model, with a persistent network database populated by the backend scanner. The first directory discovery checks every four-digit Redtooth venue ID from `0000` through `9999`, validating venue pages before adding them to the directory. The scanner then reads each discovered venue's league table and the weekly player graphs for its linked membership IDs.
 
-Each event is identified by venue ID, Redtooth year, season and week. That keeps separate venue tournaments separate while preventing a repeated venue/season/week record from being treated as a different event. Player identity is the stable Redtooth membership ID; guests and unlinked players are excluded.
+The network database stores venue records, player identities, venue memberships, season graphs, inferred weekly finishes, scan history and calculated ratings in the existing `.data/poker.sqlite` database. Player identity is the stable Redtooth membership ID; guests and unlinked players are excluded. Events remain separate by venue ID, year, season and week.
 
-The profile displays the global conservative rating, global position, number of tournaments and number of participating STACKS venues. This is global across venues onboarded to the same STACKS installation, not yet every venue in the entire Redtooth network. Venues not registered with STACKS are not discoverable from the current Redtooth interfaces used by the app.
+The Node backend starts the scanner on its first request. It resumes interrupted work from persisted progress, retries transient Redtooth failures, limits concurrent requests and runs a refresh every seven days. The venue directory is rediscovered every 30 days to detect newly added venues. Admin users can inspect progress and start a scan from `/admin`.
+
+Global ratings are recalculated after a network scan and read from the database when a player profile is opened. Profile views no longer trigger a live scan of every locally registered venue.
+
+**Initial-history limitation:** the first network scan imports the active Redtooth season. Earlier seasons are not automatically backfilled by this scanner, so global ratings build from the first completed network scan onwards. Previously collected network history is retained across later weekly updates.
 
 ## Rating model
 
