@@ -77,9 +77,9 @@ async function request(url, body = null) {
 async function discoverVenue(id) {
 	const html = await (await request(`${BASE}/league/${String(id).padStart(4, '0')}`)).text();
 	const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '';
-	const heading = html.match(/<(?:h1|h2|h3)\b[^>]*>([\s\S]*?)<\/(?:h1|h2|h3)>/i)?.[1] ?? '';
+	const headings = [...html.matchAll(/<(?:h1|h2|h3)\\b[^>]*>([\\s\\S]*?)<\\/(?:h1|h2|h3)>/gi)].map((match) => stripHtml(match[1]));
 	const titleText = stripHtml(title);
-	const headingText = stripHtml(heading);
+	const headingText = headings.find((value) => value && !/^player stats$/i.test(value)) ?? '';
 	if (!/\s-\sRedtooth Poker$/i.test(titleText) || !headingText || /^player stats$/i.test(headingText)) return null;
 	const name = titleText.replace(/\s-\sRedtooth Poker$/i, '').trim();
 	if (!name || /^\(\)$/i.test(name)) return null;
