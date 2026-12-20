@@ -62,12 +62,12 @@ async function request(url, body = null) {
 				await new Promise((resolve) => setTimeout(resolve, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 500 * (attempt + 1)));
 				continue;
 			}
-			throw new Error(`Redtooth HTTP ${response.status}`);
+			throw Object.assign(new Error(`Redtooth HTTP ${response.status}`), { retryable: false });
 		}
 		return response;
 		} catch (error) {
 			lastError = error;
-			if (attempt >= 2) break;
+			if (error?.retryable === false || attempt >= 2) break;
 			await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
 		}
 	}
