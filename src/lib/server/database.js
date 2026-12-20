@@ -93,6 +93,80 @@ function migrateLegacyVenues() {
 
 migrateLegacyVenues();
 
+
+// Redtooth-wide network data is kept separately from venue-local tournament state.
+database.exec(`
+	CREATE TABLE IF NOT EXISTS network_venues (
+		venue_id TEXT PRIMARY KEY,
+		venue_name TEXT NOT NULL,
+		last_scanned_at INTEGER,
+		last_error TEXT,
+		active INTEGER NOT NULL DEFAULT 1
+	);
+	CREATE TABLE IF NOT EXISTS network_players (
+		membership_id INTEGER PRIMARY KEY,
+		name TEXT NOT NULL,
+		last_seen_at INTEGER NOT NULL
+	);
+	CREATE TABLE IF NOT EXISTS network_memberships (
+		venue_id TEXT NOT NULL,
+		membership_id INTEGER NOT NULL,
+		first_seen_at INTEGER NOT NULL,
+		last_seen_at INTEGER NOT NULL,
+		PRIMARY KEY (venue_id, membership_id),
+		FOREIGN KEY (venue_id) REFERENCES network_venues(venue_id),
+		FOREIGN KEY (membership_id) REFERENCES network_players(membership_id)
+	);
+	CREATE INDEX IF NOT EXISTS idx_network_memberships_player ON network_memberships(membership_id);
+	CREATE TABLE IF NOT EXISTS network_player_graphs (
+		venue_id TEXT NOT NULL,
+		membership_id INTEGER NOT NULL,
+		year_id INTEGER NOT NULL,
+		season INTEGER NOT NULL,
+		graph_json TEXT NOT NULL,
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (venue_id, membership_id, year_id, season)
+	);
+	CREATE TABLE IF NOT EXISTS network_finishes (
+		venue_id TEXT NOT NULL,
+		year_id INTEGER NOT NULL,
+		season INTEGER NOT NULL,
+		week_number INTEGER NOT NULL,
+		membership_id INTEGER NOT NULL,
+		player_name TEXT NOT NULL,
+		points INTEGER NOT NULL,
+		position INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		PRIMARY KEY (venue_id, year_id, season, week_number, membership_id)
+	);
+	CREATE INDEX IF NOT EXISTS idx_network_finishes_player ON network_finishes(membership_id, year_id, season, week_number);
+	CREATE TABLE IF NOT EXISTS network_scan_runs (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		started_at INTEGER NOT NULL,
+		finished_at INTEGER,
+		status TEXT NOT NULL,
+		phase TEXT NOT NULL,
+		venues_total INTEGER NOT NULL DEFAULT 0,
+		venues_scanned INTEGER NOT NULL DEFAULT 0,
+		players_seen INTEGER NOT NULL DEFAULT 0,
+		graphs_updated INTEGER NOT NULL DEFAULT 0,
+		error_count INTEGER NOT NULL DEFAULT 0,
+		last_error TEXT
+	);
+	CREATE TABLE IF NOT EXISTS network_scan_state (
+		state_key TEXT PRIMARY KEY,
+		state_value TEXT NOT NULL,
+		updated_at INTEGER NOT NULL
+	);
+	CREATE TABLE IF NOT EXISTS network_ratings (
+		membership_id INTEGER PRIMARY KEY,
+		name TEXT NOT NULL,
+		rating_json TEXT NOT NULL,
+		calculated_at INTEGER NOT NULL
+	);
+`);
+
+
 /** @param {string | number} id */
 export function readVenue(id) {
 	const key = String(id);
