@@ -333,3 +333,22 @@ export function getNetworkPlayerCount() {
 export function getNetworkMembershipVenueCount(membershipId) {
 	return Number(database.prepare('SELECT COUNT(*) AS count FROM network_memberships WHERE membership_id=?').get(Number(membershipId)).count);
 }
+
+export function replaceNetworkVenueSeasonFinishes(venueId, yearId, season, weeks) {
+	const insert = database.prepare(`INSERT INTO network_finishes
+		(venue_id, year_id, season, week_number, membership_id, player_name, points, position, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+	const now = Date.now();
+	database.exec('BEGIN IMMEDIATE');
+	try {
+		database.prepare('DELETE FROM network_finishes WHERE venue_id=? AND year_id=? AND season=?')
+			.run(String(venueId), Number(yearId), Number(season));
+		for (const week of weeks) {
+			for (const player of week.placements) {
+				insert.run(String(venueId), Number(yearId), Number(season), Number(week.weekNumber),
+					Number(player.redtoothId), String(player.name || 'Player'), Number(player.points), Number(player.position), now);
+			}
+		}
+		database.exec('COMMIT');
+	} catch (error) { database.exec('ROLLBACK'); throw error; }
+}
