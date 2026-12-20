@@ -238,7 +238,7 @@ async function runNetworkScan() {
 		setNetworkScanState('last_success_at', completedAt);
 		setNetworkScanState('last_season', `${season.yearId}-${season.season}`);
 		setNetworkScanState('scan_status', 'complete');
-		updateNetworkScanRun(runId, { status: 'complete', phase: 'complete', venues_total: total, venues_scanned: venuesScanned, players_seen: playersSeen, graphs_updated: graphsUpdated, error_count: errorCount, finished_at: completedAt });
+		updateNetworkScanRun(runId, { status: 'complete', phase: 'complete', venues_total: total, venues_scanned: total, players_seen: playersSeen, graphs_updated: graphsUpdated, error_count: errorCount, finished_at: completedAt });
 		return { ok: true, runId, venuesScanned, playersSeen, graphsUpdated, errorCount, ...ratings };
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
