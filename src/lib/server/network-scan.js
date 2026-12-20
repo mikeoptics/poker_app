@@ -105,6 +105,18 @@ async function fetchGraph(membershipId, season) {
 		.sort((a, b) => a.weekNumber - b.weekNumber);
 }
 
+async function fetchGraphCached(membershipId, season) {
+	const key = `${membershipId}:${season.yearId}:${season.season}`;
+	if (!graphFetchCache.has(key)) {
+		const pending = fetchGraph(membershipId, season).catch((error) => {
+			graphFetchCache.delete(key);
+			throw error;
+		});
+		graphFetchCache.set(key, pending);
+	}
+	return graphFetchCache.get(key);
+}
+
 async function mapLimit(items, limit, worker) {
 	const results = new Array(items.length);
 	let cursor = 0;
@@ -126,6 +138,7 @@ function rankWeek(players) {
 	})).sort((a, b) => a.position - b.position || a.redtoothId - b.redtoothId);
 }
 
+const graphFetchCache = new Map();
 let activePromise = null;
 let schedulerStarted = false;
 let scheduledTimer = null;
@@ -152,7 +165,7 @@ async function scanVenue(venue, season, runId) {
 	const players = await fetchSeasonTable(venue.venueId, season);
 	saveNetworkRoster(venue.venueId, players);
 	const graphResults = await mapLimit(players, GRAPH_CONCURRENCY, async (player) => {
-		const weeks = await fetchGraph(player.redtoothId, season);
+		const weeks = await fetchGraphCached(player.redtoothId, season);
 		saveNetworkGraph(venue.venueId, player.redtoothId, season.yearId, season.season, weeks);
 		return { ...player, weeks };
 	});
@@ -185,6 +198,7 @@ async function recalculateRatings() {
 }
 
 async function runNetworkScan() {
+	graphFetchCache.clear();
 	const season = getSeason();
 	const lastDirectoryScan = Number(getNetworkScanState('last_directory_scan_at', '0'));
 	const hasDirectory = getNetworkVenueCount() > 0 && getNetworkScanState('directory_completed_at') && Date.now() - lastDirectoryScan < 30 * DAY;
