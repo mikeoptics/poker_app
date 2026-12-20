@@ -2,12 +2,14 @@
 	import { onMount } from 'svelte';
 	/** @type {any} */
 	let scan = $state({ status: 'idle', venues: [], checked: 0, nextId: 1, currentWeek: 1, scanning: false, lastError: '' });
+	let network = $state({ status: 'idle', venueCount: 0, playerCount: 0, lastSuccessAt: null, run: null, active: false });
 	let loading = $state(true);
 	let error = $state('');
 	let refreshing = $state(false);
 	let search = $state('');
 	/** @type {ReturnType<typeof setInterval> | undefined} */
 	let pollTimer;
+	let networkTimer;
 
 	async function loadScan(force = false) {
 		if (force) refreshing = true;
@@ -22,6 +24,17 @@
 		} finally {
 			loading = false;
 			refreshing = false;
+		}
+	}
+
+	async function loadNetwork(start = false) {
+		try {
+			const response = await fetch('/api/admin/network-scan', { method: start ? 'POST' : 'GET' });
+			const data = await response.json();
+			if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to load network scan.');
+			network = data;
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Unable to load network scan.';
 		}
 	}
 
@@ -40,10 +53,12 @@
 
 	onMount(() => {
 		void loadScan();
+		void loadNetwork();
+		networkTimer = setInterval(() => void loadNetwork(), 5000);
 		pollTimer = setInterval(() => {
 			if (scan.scanning || scan.status === 'idle') void loadScan();
 		}, 2000);
-		return () => clearInterval(pollTimer);
+		return () => { clearInterval(pollTimer); clearInterval(networkTimer); };
 	});
 </script>
 
@@ -56,6 +71,26 @@
 	</header>
 
 	{#if error}<p class="error">{error}</p>{/if}
+	<section class="network-panel">
+		<div>
+			<p class="eyebrow">REDTOOTH NETWORK DATABASE</p>
+			<h2>Global player data</h2>
+			<p class="muted">Weekly scan of the full Redtooth venue directory and player results.</p>
+		</div>
+		<div class="network-actions">
+			<div class="network-stats">
+				<span><strong>{network.venueCount.toLocaleString('en-GB')}</strong> venues</span>
+				<span><strong>{network.playerCount.toLocaleString('en-GB')}</strong> players</span>
+				<span><strong>{network.status === 'running' ? 'Scanning' : network.status === 'complete' ? 'Up to date' : network.status}</strong> status</span>
+			</div>
+			<button class="secondary" onclick={() => loadNetwork(true)} disabled={network.active}>Run network scan</button>
+		</div>
+		{#if network.run}
+			<p class="network-progress">{network.run.phase} · {network.run.venuesScanned.toLocaleString('en-GB')} / {network.run.venuesTotal.toLocaleString('en-GB')} · {network.run.graphsUpdated.toLocaleString('en-GB')} player graphs · {network.run.errorCount} errors</p>
+		{/if}
+		<p class="network-progress">Last successful update: {network.lastSuccessAt ? new Date(network.lastSuccessAt).toLocaleString('en-GB') : 'Not yet completed'}{network.lastSeason ? ' · Season ' + network.lastSeason : ''}</p>
+	</section>
+
 	{#if scan.lastError}<p class="warning">{scan.lastError}</p>{/if}
 
 	<section class="stats">
@@ -87,6 +122,12 @@
 	header{margin-bottom:30px}.eyebrow{font-size:.7rem;letter-spacing:.15em;font-weight:800;color:#98483D}
 	h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.05em;margin:8px 0}.muted,footer{color:#AAA5A0}.muted{margin:0}
 	.actions{flex-wrap:wrap}button{border:1px solid #444247;border-radius:8px;padding:10px 14px;background:#303034;color:#F1EEE9;cursor:pointer}button:disabled{opacity:.5;cursor:wait}.quiet{background:transparent;border-color:transparent;color:#AAA5A0}
+
+	.network-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}
+	.network-panel h2{font-size:1.2rem;margin:5px 0}.network-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;flex-wrap:wrap}
+	.network-stats{display:flex;gap:24px;flex-wrap:wrap}.network-stats span{color:#AAA5A0;font-size:.8rem}.network-stats strong{display:block;color:#F1EEE9;font-size:1.25rem;font-variant-numeric:tabular-nums}
+	.network-progress{margin:12px 0 0;color:#AAA5A0;font-size:.8rem}
+
 	.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:28px 0}.stats>div{padding:18px;border:1px solid #444247;border-radius:12px;background:#222225}.stats span,.stats strong{display:block}.stats span{color:#AAA5A0;font-size:.8rem}.stats strong{font-size:1.7rem;margin-top:7px}.gold{color:#98483D}
 	.table-heading{margin:32px 0 14px}.table-heading h2{margin:0;font-size:1.15rem}input{width:min(320px,100%);padding:11px 13px;border:1px solid #444247;border-radius:8px;background:#222225;color:#fff;font:inherit}
 	.table-wrap{overflow:auto;border:1px solid #444247;border-radius:12px}table{width:100%;border-collapse:collapse;min-width:680px}th,td{text-align:left;padding:14px 16px;border-bottom:1px solid #2b3035}th{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#929ba3;background:#222225}tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#1b2024}td a{color:#F1EEE9;text-decoration:none;font-weight:650}td a:hover{color:#98483D}.number{font-variant-numeric:tabular-nums}
