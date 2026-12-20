@@ -82,11 +82,12 @@
 			<div class="network-stats">
 				<span><strong>{network.venueCount.toLocaleString('en-GB')}</strong> venues</span>
 				<span><strong>{network.playerCount.toLocaleString('en-GB')}</strong> players</span>
-				<span><strong>{network.status === 'running' ? 'Scanning' : network.status === 'complete' ? 'Up to date' : network.status}</strong> status</span>
+				<span><strong>{network.status === 'running' ? 'Scanning' : network.status === 'complete' ? (network.run?.errorCount ? 'Complete with errors' : 'Up to date') : network.status}</strong> status</span>
 			</div>
 			<button class="secondary" onclick={() => loadNetwork(true)} disabled={network.active}>Run network scan</button>
 		</div>
 		{#if network.run}
+			{#if network.run.lastError}<p class="network-progress">Last error: {network.run.lastError}</p>{/if}
 			<p class="network-progress">{network.run.phase} · {network.run.venuesScanned.toLocaleString('en-GB')} / {network.run.venuesTotal.toLocaleString('en-GB')} · {network.run.graphsUpdated.toLocaleString('en-GB')} player graphs · {network.run.errorCount} errors</p>
 		{/if}
 		<p class="network-progress">Last successful update: {network.lastSuccessAt ? new Date(network.lastSuccessAt).toLocaleString('en-GB') : 'Not yet completed'}{network.lastSeason ? ' · Season ' + network.lastSeason : ''}</p>
