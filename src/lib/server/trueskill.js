@@ -13,11 +13,13 @@ const MU = 25;
 const SIGMA = 25 / 3;
 const BETA = 25 / 6;
 const TAU = 25 / 300;
-// Skill uncertainty grows during inactivity. At roughly one year away,
-// process noise adds about six points of sigma, making recent results more
-// influential without deleting the player's established skill estimate.
+// Inactivity increases uncertainty without directly erasing established skill.
 const INACTIVITY_TAU_PER_SQRT_WEEK = 25 / 30;
 const WEEK = 7 * 24 * 60 * 60 * 1000;
+// Stretched exponential: exactly 50% influence at eight weeks, with a
+// longer tail than ordinary exponential decay (exponent < 1).
+const RESULT_HALF_LIFE_WEEKS = 8;
+const RESULT_DECAY_EXPONENT = 0.7;
 const CONSERVATIVE_K = 3;
 const MIN_SIGMA = 0.0001;
 
@@ -34,7 +36,7 @@ function normalCdf(value) {
 	return value >= 0 ? probability : 1 - probability;
 }
 
-function applyMatch(ratings, placements, playedAt) {
+function applyMatch(ratings, placements, playedAt, recencyWeight = 1) {
 	const ranked = placements
 		.filter((item) => Number.isSafeInteger(Number(item.redtoothId)) && Number(item.redtoothId) > 0 && Number.isInteger(Number(item.position)) && Number(item.position) > 0)
 		.sort((a, b) => Number(a.position) - Number(b.position));
@@ -60,18 +62,23 @@ function applyMatch(ratings, placements, playedAt) {
 	}
 	if (groups.length < 2) return;
 
-	// Compare every pair of players whose finishing positions differ.
-	// This lets a win over a 20-player field carry more evidence than a win
-	// over a 6-player field. Pairwise factors are correlated in a ranking, so
-	// scale each factor by 1/sqrt(field size - 1) to grow evidence with field
-	// size without allowing large tournaments to dominate linearly.
+	// Every player is compared with every other attendee. The TrueSkill
+	// truncated-normal factor estimates the probability of beating each
+	// opponent from the ratings that existed before this tournament. Beating
+	// a stronger opponent is therefore more informative than beating a
+	// substantially weaker one.
+	//
+	// The number of comparisons makes field size matter: a second-place
+	// finish in a 20-player field beats 18 opponents, while a win in a
+	// four-player field beats only three. sqrt(N-1) normalization prevents
+	// large fields from dominating ratings linearly.
 	const fieldSize = groups.reduce((total, group) => total + group.players.length, 0);
 	const factorWeight = 1 / Math.sqrt(Math.max(1, fieldSize - 1));
 	const changes = new Map();
 	const accumulate = (rating, muDelta, varianceDelta) => {
 		const current = changes.get(rating.redtoothId) ?? { mu: 0, variance: 0 };
-		current.mu += muDelta * factorWeight;
-		current.variance += varianceDelta * factorWeight;
+		current.mu += muDelta * factorWeight * recencyWeight;
+		current.variance += varianceDelta * factorWeight * recencyWeight;
 		changes.set(rating.redtoothId, current);
 	};
 	for (let winnerIndex = 0; winnerIndex < groups.length - 1; winnerIndex++) {
@@ -81,6 +88,8 @@ function applyMatch(ratings, placements, playedAt) {
 					const a = winner.rating, b = loser.rating;
 					const c = Math.sqrt(a.sigma ** 2 + b.sigma ** 2 + 2 * BETA ** 2);
 					const t = (a.mu - b.mu) / c;
+					// This is an expectation-aware update: favourites gain less
+					// for an expected result; an upset produces a larger update.
 					const v = normalPdf(t) / Math.max(1e-12, normalCdf(t));
 					const w = v * (v + t);
 					const aVariance = a.sigma ** 2, bVariance = b.sigma ** 2;
@@ -89,12 +98,6 @@ function applyMatch(ratings, placements, playedAt) {
 				}
 			}
 		}
-	}
-	for (const group of groups) for (const item of group.players) {
-		const change = changes.get(item.rating.redtoothId);
-		if (!change) continue;
-		item.rating.mu += change.mu;
-		item.rating.sigma = Math.max(MIN_SIGMA, Math.sqrt(Math.max(MIN_SIGMA ** 2, item.rating.sigma ** 2 + change.variance)));
 	}
 	for (const group of groups) {
 		for (const item of group.players) {
@@ -173,7 +176,7 @@ export function rankTopEightByPoints(players = []) {
  * records. No STACKS tournament state or skillHistory is consulted.
  * @param {Array<{completedAt?: number, yearId?: number, season?: number, weekNumber?: number, placements: Array<{redtoothId:number|string,name?:string,position:number}>}>} events
  */
-export function calculateSkillRatingsFromEvents(events = []) {
+export function calculateSkillRatingsFromEvents(events = [], asOf = Date.now()) {
 	const ratings = {};
 	const orderedEvents = [...events].sort((a, b) => {
 		const order = (event) => Number(event.yearId || 0) * 10000 + Number(event.season || 0) * 100 + Number(event.weekNumber || 0);
@@ -183,7 +186,10 @@ export function calculateSkillRatingsFromEvents(events = []) {
 		// Event timestamps must be supplied by the source data. A deterministic
 		// fallback keeps rebuilds reproducible when older records lack one.
 		const fallback = Date.UTC(2000 + Number(event.yearId || 0), Number(event.season || 1) - 1, 1) + Math.max(0, Number(event.weekNumber || 1) - 1) * WEEK;
-		applyMatch(ratings, Array.isArray(event.placements) ? event.placements : [], Number(event.completedAt) || fallback);
+		const playedAt = Number(event.completedAt) || fallback;
+		const ageWeeks = Math.max(0, (Number(asOf) - playedAt) / WEEK);
+		const recencyWeight = Math.exp(-Math.LN2 * Math.pow(ageWeeks / RESULT_HALF_LIFE_WEEKS, RESULT_DECAY_EXPONENT));
+		applyMatch(ratings, Array.isArray(event.placements) ? event.placements : [], playedAt, recencyWeight);
 	}
 	return {
 		ratings,
