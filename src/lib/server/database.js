@@ -339,11 +339,13 @@ export function listNetworkRatings({ query = '', limit = 100, venueId = '' } = {
 		return {
 			redtoothId: Number(row.membership_id),
 			name: String(row.name || rating.name || 'Player'),
-			rating: Math.max(0, Number(rating.mu) - 3 * Number(rating.sigma)),
+			rating: Math.max(0, Number(rating.mu) - 2 * Number(rating.sigma)),
 			mu: Number(rating.mu) || 0,
 			sigma: Number(rating.sigma) || 0,
 			games: Number(rating.games) || 0,
-			provisional: Boolean(rating.provisional) || Number(rating.games) < 5
+			provisional: Boolean(rating.provisional) || Number(rating.games) < 5,
+			recentForm: Number.isFinite(Number(rating.recentForm)) ? Number(rating.recentForm) : null,
+			recentFormEvents: Number(rating.recentFormEvents) || 0
 		};
 	}).sort((a, b) => Number(a.provisional) - Number(b.provisional) || b.rating - a.rating || b.mu - a.mu || a.name.localeCompare(b.name));
 	let establishedPosition = 0;
