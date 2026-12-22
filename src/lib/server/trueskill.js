@@ -105,17 +105,26 @@ function applyMatch(ratings, placements, playedAt) {
 }
 
 /** @param {any} state */
-export function getSkillStandings(state) {
+export function getSkillStandings(state, asOf = Date.now()) {
 	return Object.values(state?.skillRatings ?? {})
-		.map((rating) => ({
-			redtoothId: Number(rating.redtoothId),
-			name: String(rating.name ?? 'Player'),
-			mu: Number(rating.mu) || MU,
-			sigma: Number(rating.sigma) || SIGMA,
-			rating: Math.max(0, Number(rating.mu) - CONSERVATIVE_K * Number(rating.sigma)),
-			games: Number(rating.games) || 0,
-			provisional: Number(rating.games) < 5
-		}))
+		.map((rating) => {
+			const mu = Number(rating.mu) || MU;
+			const baseSigma = Number(rating.sigma) || SIGMA;
+			const lastPlayedAt = Number(rating.lastPlayedAt) || null;
+			const inactiveWeeks = lastPlayedAt ? Math.max(0, (asOf - lastPlayedAt) / WEEK) : 0;
+			// Apply a small ongoing inactivity penalty to the conservative score.
+			// Uncertainty grows while absent; the underlying skill estimate is retained.
+			const sigma = Math.sqrt(baseSigma ** 2 + INACTIVITY_TAU_PER_SQRT_WEEK ** 2 * inactiveWeeks);
+			return {
+				redtoothId: Number(rating.redtoothId),
+				name: String(rating.name ?? 'Player'),
+				mu,
+				sigma,
+				rating: Math.max(0, mu - CONSERVATIVE_K * sigma),
+				games: Number(rating.games) || 0,
+				provisional: Number(rating.games) < 5
+			};
+		})
 		.sort((a, b) => b.rating - a.rating || b.mu - a.mu || a.name.localeCompare(b.name))
 		.map((item, index) => ({ ...item, position: index + 1 }));
 }
