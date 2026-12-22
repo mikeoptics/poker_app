@@ -345,8 +345,13 @@ export function listNetworkRatings({ query = '', limit = 100, venueId = '' } = {
 			games: Number(rating.games) || 0,
 			provisional: Boolean(rating.provisional) || Number(rating.games) < 5
 		};
-	}).sort((a, b) => b.rating - a.rating || b.mu - a.mu || a.name.localeCompare(b.name))
-		.map((item, index) => ({ ...item, position: index + 1 }));
+	}).sort((a, b) => Number(a.provisional) - Number(b.provisional) || b.rating - a.rating || b.mu - a.mu || a.name.localeCompare(b.name));
+	let establishedPosition = 0;
+	for (const item of allStandings) {
+		// Players with fewer than five recorded tournaments are visible for
+		// transparency, but do not occupy a competitive leaderboard position.
+		item.position = item.provisional ? null : ++establishedPosition;
+	}
 	const standings = allStandings.filter((item) => !term || item.name.toLocaleLowerCase().includes(term) || String(item.redtoothId).includes(term));
 	const total = standings.length;
 	return { total, standings: standings.slice(0, Math.max(1, Math.min(500, Number(limit) || 100))) };
