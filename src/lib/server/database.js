@@ -350,12 +350,12 @@ export function listNetworkRatings({ query = '', limit = 100, venueId = '' } = {
 			recentSkill: rating.recentSkill != null && Number.isFinite(Number(rating.recentSkill)) ? Number(rating.recentSkill) : null,
 			recentSkillEvents: Number(rating.recentSkillEvents) || 0
 		};
-	}).sort((a, b) => Number(a.provisional) - Number(b.provisional) || b.rating - a.rating || b.mu - a.mu || a.name.localeCompare(b.name));
-	let establishedPosition = 0;
+	}).sort((a, b) => (b.mikeMark ?? -Infinity) - (a.mikeMark ?? -Infinity) || a.name.localeCompare(b.name));
+	let rankedPosition = 0;
 	for (const item of allStandings) {
-		// Players with fewer than five recorded tournaments are visible for
-		// transparency, but do not occupy a competitive leaderboard position.
-		item.position = item.provisional ? null : ++establishedPosition;
+		// The visible leaderboard is ranked by MMark; players without a
+		// calculable recent score remain at the bottom without a numeric rank.
+		item.position = item.mikeMark == null ? null : ++rankedPosition;
 	}
 	const standings = allStandings.filter((item) => !term || item.name.toLocaleLowerCase().includes(term) || String(item.redtoothId).includes(term));
 	const total = standings.length;
