@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateSkillRatingsFromEvents, rankPlayersByPoints, rankTopEightByPoints } from './trueskill.js';
+import { calculateSkillRatingsFromEvents, getSkillStandings, rankPlayersByPoints, rankTopEightByPoints } from './trueskill.js';
 
 function event(id, placements, index = 1) {
 	return { eventId: String(id), yearId: 20, season: 4, weekNumber: index, completedAt: 200000 + index, placements };
@@ -117,4 +117,15 @@ test('ties at eighth remain known top-eight results', () => {
 	assert.equal(ranked.find((player) => player.redtoothId === 9).position, 8);
 	assert.equal(ranked.find((player) => player.redtoothId === 10).position, 9);
 	assert.equal(ranked.some((player) => player.redtoothId === 11), false);
+});
+
+
+test('conservative rating falls gradually during inactivity', () => {
+	const state = { skillRatings: {
+		101: { redtoothId: 101, name: 'A', mu: 30, sigma: 5, games: 10, lastPlayedAt: 1000 }
+	} };
+	const active = getSkillStandings(state, 1000)[0];
+	const absent = getSkillStandings(state, 1000 + 7 * 24 * 60 * 60 * 1000)[0];
+	assert.ok(absent.rating < active.rating);
+	assert.equal(absent.mu, active.mu);
 });
