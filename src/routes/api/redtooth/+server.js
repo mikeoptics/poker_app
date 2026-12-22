@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { getTdSession } from '#lib/server/td-auth.js';
 import { getNetworkMembershipVenueCount, readNetworkRating, readVenue, writeVenue } from '#lib/server/database.js';
-import { calculateSkillRatingsFromEvents, rankPlayersByPoints } from '#lib/server/trueskill.js';
+import { calculateMikeMark, calculateSkillRatingsFromEvents, rankPlayersByPoints } from '#lib/server/trueskill.js';
 
 const REDTOOTH_VENUE_SEARCH_URL = 'https://www.redtoothpoker.com/venues/find_ajax/';
 
@@ -604,6 +604,18 @@ export async function GET({ url, cookies }) {
 				venueId,
 				historicalGraphs.filter((item) => item.weeks.some((week) => week.points > 0)).map((item) => ({ ...item, targetMembershipId: Number(membershipId) }))
 			);
+			// MMark is the 52-week, 2%-per-week decayed average of this
+			// player's actual Redtooth weekly points at this venue.
+			const seasonAnchor = Date.UTC(2026, 9, 19);
+			const mmarkEvents = historicalGraphs.flatMap((item) => {
+				const seasonIndex = (Number(item.yearId) - YEAR_ANCHOR_ID) * 4 + (Number(item.season) - SEASON_ANCHOR_NUMBER);
+				const seasonStart = seasonAnchor + seasonIndex * DAYS_PER_SEASON * 24 * 60 * 60 * 1000;
+				return item.weeks.filter((week) => Number(week.points) > 0).map((week) => ({
+					completedAt: seasonStart + (Number(week.weekNumber) * 7 - 1) * 24 * 60 * 60 * 1000,
+					placements: [{ redtoothId: Number(membershipId), points: Number(week.points) }]
+				}));
+			});
+			const mikeMark = calculateMikeMark(mmarkEvents).get(Number(membershipId)) ?? null;
 			const calculated = calculateSkillRatingsFromEvents(skillEvents);
 			const skillRecord = calculated.ratings[String(Number(membershipId))] ?? null;
 			const skillRating = skillRecord ? {
@@ -644,9 +656,7 @@ export async function GET({ url, cookies }) {
 					bestWeekPoints: bestWeek.points,
 					bestWeekNumber: bestWeek.weekNumber,
 					leaguePosition: leaguePlayer?.position ?? null,
-					skillRating,
-					skillImportStatus,
-					globalSkillRating
+					mikeMark
 				},
 				weeks,
 				historicalResults
