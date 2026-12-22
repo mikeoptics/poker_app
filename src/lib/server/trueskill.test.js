@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { calculateSkillRatingsFromEvents, getSkillStandings, rankPlayersByPoints, rankTopEightByPoints } from './trueskill.js';
 
 function event(id, placements, index = 1) {
-	return { eventId: String(id), yearId: 20, season: 4, weekNumber: index, completedAt: 200000 + index, placements };
+	return { eventId: String(id), yearId: 20, season: 4, weekNumber: index, completedAt: Date.now() + index * 1000, placements };
 }
 
 test('ratings are calculated from imported Redtooth finishing positions', () => {
@@ -119,6 +119,42 @@ test('ties at eighth remain known top-eight results', () => {
 	assert.equal(ranked.some((player) => player.redtoothId === 11), false);
 });
 
+
+test('larger fields give a high finish more evidence than a smaller field', () => {
+	const now = Date.now();
+	const small = calculateSkillRatingsFromEvents([{
+		completedAt: now,
+		placements: [
+			{ redtoothId: 1, name: 'Player', position: 1 },
+			{ redtoothId: 2, name: 'S2', position: 2 },
+			{ redtoothId: 3, name: 'S3', position: 3 },
+			{ redtoothId: 4, name: 'S4', position: 4 }
+		]
+	}], now).ratings['1'];
+	const large = calculateSkillRatingsFromEvents([{
+		completedAt: now,
+		placements: [
+			{ redtoothId: 1, name: 'Player', position: 2 },
+			...Array.from({ length: 19 }, (_, index) => ({
+				redtoothId: index + 2, name: `L${index + 2}`, position: index === 0 ? 1 : 9
+			}))
+		]
+	}], now).ratings['1'];
+	assert.ok(large.mu > small.mu, `20-player second place (${large.mu}) should exceed four-player first (${small.mu})`);
+});
+
+test('result influence halves at the eight-week reference point', () => {
+	const now = Date.now();
+	const placements = [
+		{ redtoothId: 1, name: 'A', position: 1 },
+		{ redtoothId: 2, name: 'B', position: 2 }
+	];
+	const recent = calculateSkillRatingsFromEvents([{ completedAt: now, placements }], now).ratings['1'];
+	const old = calculateSkillRatingsFromEvents([{ completedAt: now - 8 * 7 * 24 * 60 * 60 * 1000, placements }], now).ratings['1'];
+	const recentGain = recent.mu - 25;
+	const oldGain = old.mu - 25;
+	assert.ok(Math.abs(oldGain / recentGain - 0.5) < 0.01);
+});
 
 test('conservative rating falls gradually during inactivity', () => {
 	const state = { skillRatings: {
