@@ -131,7 +131,8 @@ async function mapLimit(items, limit, worker) {
 }
 
 function rankWeek(players) {
-	const scored = players.filter((player) => player.points > 0);
+	// Redtooth league points below 20 are not strong enough evidence to award a positive result.
+	const scored = players.filter((player) => player.points >= 20);
 	return scored.map((player) => ({
 		...player,
 		position: 1 + scored.filter((other) => other.points > player.points).length
@@ -170,7 +171,7 @@ async function scanVenue(venue, season, runId) {
 		return { ...player, weeks };
 	});
 	const successful = graphResults.filter((item) => item && !item.error);
-	const weekNumbers = new Set(successful.flatMap((player) => player.weeks.filter((week) => week.points > 0).map((week) => week.weekNumber)));
+	const weekNumbers = new Set(successful.flatMap((player) => player.weeks.filter((week) => week.points >= 20).map((week) => week.weekNumber)));
 	const weeklyFinishes = [];
 	for (const weekNumber of weekNumbers) {
 		const placements = rankWeek(successful.map((player) => ({
