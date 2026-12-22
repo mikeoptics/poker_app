@@ -4,7 +4,7 @@ import {
 	replaceNetworkVenueSeasonFinishes, saveNetworkFinishes, saveNetworkGraph, saveNetworkRatings, saveNetworkRoster,
 	seedNetworkVenues, setNetworkScanState, updateNetworkScanRun, updateNetworkVenue
 } from './database.js';
-import { calculateSkillRatingsFromEvents } from './trueskill.js';
+import { calculateSkillRatingsFromEvents, rankTopEightByPoints } from './trueskill.js';
 
 const BASE = 'https://www.redtoothpoker.com';
 const DIRECTORY_SIZE = 10000;
@@ -130,15 +130,6 @@ async function mapLimit(items, limit, worker) {
 	return results;
 }
 
-function rankWeek(players) {
-	// Redtooth league points below 20 are not strong enough evidence to award a positive result.
-	const scored = players.filter((player) => player.points >= 20);
-	return scored.map((player) => ({
-		...player,
-		position: 1 + scored.filter((other) => other.points > player.points).length
-	})).sort((a, b) => a.position - b.position || a.redtoothId - b.redtoothId);
-}
-
 const graphFetchCache = new Map();
 let activePromise = null;
 let schedulerStarted = false;
@@ -171,10 +162,10 @@ async function scanVenue(venue, season, runId) {
 		return { ...player, weeks };
 	});
 	const successful = graphResults.filter((item) => item && !item.error);
-	const weekNumbers = new Set(successful.flatMap((player) => player.weeks.filter((week) => week.points >= 20).map((week) => week.weekNumber)));
+	const weekNumbers = new Set(successful.flatMap((player) => player.weeks.filter((week) => week.points > 0).map((week) => week.weekNumber)));
 	const weeklyFinishes = [];
 	for (const weekNumber of weekNumbers) {
-		const placements = rankWeek(successful.map((player) => ({
+		const placements = rankTopEightByPoints(successful.map((player) => ({
 			redtoothId: player.redtoothId, name: player.name,
 			points: Number(player.weeks.find((week) => week.weekNumber === weekNumber)?.points ?? 0)
 		})));
