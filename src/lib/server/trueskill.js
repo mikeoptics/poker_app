@@ -149,9 +149,18 @@ export function getSkillStandings(state, asOf = Date.now()) {
 				name: String(rating.name ?? 'Player'),
 				mu,
 				sigma,
-				rating: Math.max(0, mu - CONSERVATIVE_K * sigma),
+				rating: (() => {
+				const established = Math.max(0, mu - CONSERVATIVE_K * sigma);
+				const recent = Number(rating.recentSkill);
+				const confidence = Math.max(0, Math.min(1, Number(rating.recentSkillConfidence) || 0));
+				const recentWeight = 0.30 * confidence;
+				return Number.isFinite(recent) ? established * (1 - recentWeight) + recent * recentWeight : established;
+			})(),
 				games: Number(rating.games) || 0,
 				provisional: Number(rating.games) < 5,
+				recentSkill: rating.recentSkill != null && Number.isFinite(Number(rating.recentSkill)) ? Number(rating.recentSkill) : null,
+				recentSkillEvents: Number(rating.recentFormEvents) || 0,
+				recentSkillConfidence: Number(rating.recentSkillConfidence) || 0,
 				recentForm: rating.recentForm != null && Number.isFinite(Number(rating.recentForm)) ? Number(rating.recentForm) : null,
 				recentFormEvents: Number(rating.recentFormEvents) || 0
 			};
@@ -204,53 +213,45 @@ export function rankTopEightByPoints(players = []) {
  * records. No STACKS tournament state or skillHistory is consulted.
  * @param {Array<{completedAt?: number, yearId?: number, season?: number, weekNumber?: number, placements: Array<{redtoothId:number|string,name?:string,position:number}>}>} events
  */
-export function calculateSkillRatingsFromEvents(events = [], asOf = Date.now()) {
+function calculateBaseRatings(events = [], asOf = Date.now()) {
 	const ratings = {};
 	const orderedEvents = [...events].sort((a, b) => {
 		const order = (event) => Number(event.yearId || 0) * 10000 + Number(event.season || 0) * 100 + Number(event.weekNumber || 0);
 		return order(a) - order(b) || Number(a.completedAt || 0) - Number(b.completedAt || 0);
 	});
 	for (const event of orderedEvents) {
-		// Event timestamps must be supplied by the source data. A deterministic
-		// fallback keeps rebuilds reproducible when older records lack one.
 		const fallback = Date.UTC(2000 + Number(event.yearId || 0), Number(event.season || 1) - 1, 1) + Math.max(0, Number(event.weekNumber || 1) - 1) * WEEK;
 		const playedAt = Number(event.completedAt) || fallback;
 		const ageWeeks = Math.max(0, (Number(asOf) - playedAt) / WEEK);
 		const recencyWeight = Math.exp(-Math.LN2 * Math.pow(ageWeeks / RESULT_HALF_LIFE_WEEKS, RESULT_DECAY_EXPONENT));
 		applyMatch(ratings, Array.isArray(event.placements) ? event.placements : [], playedAt, recencyWeight);
 	}
-	// Recent form is a separate calendar-time signal. Results expire after
-	// three weeks even if the player does not return; missed weeks are not losses.
+	return ratings;
+}
+
+export function calculateSkillRatingsFromEvents(events = [], asOf = Date.now()) {
+	const allEvents = Array.isArray(events) ? events : [];
+	const ratings = calculateBaseRatings(allEvents, asOf);
 	const recentCutoff = Number(asOf) - RECENT_FORM_WINDOW_WEEKS * WEEK;
-	const recentScores = new Map();
-	for (const event of events) {
+	const recentEvents = allEvents.filter((event) => {
 		const fallback = Date.UTC(2000 + Number(event.yearId || 0), Number(event.season || 1) - 1, 1) + Math.max(0, Number(event.weekNumber || 1) - 1) * WEEK;
 		const playedAt = Number(event.completedAt) || fallback;
-		if (playedAt < recentCutoff || playedAt > Number(asOf)) continue;
-		const placements = (Array.isArray(event.placements) ? event.placements : []).filter((item) =>
-			Number.isSafeInteger(Number(item.redtoothId)) && Number(item.redtoothId) > 0 &&
-			Number.isInteger(Number(item.position)) && Number(item.position) > 0);
-		const fieldSize = new Set(placements.map((item) => Number(item.redtoothId))).size;
-		if (fieldSize < 2) continue;
-		const seen = new Set();
-		for (const item of placements) {
-			const id = Number(item.redtoothId);
-			if (seen.has(id)) continue;
-			seen.add(id);
-			const score = positionEvidenceWeight(Number(item.position), fieldSize);
-			const entry = recentScores.get(id) ?? { total: 0, count: 0 };
-			entry.total += score;
-			entry.count += 1;
-			recentScores.set(id, entry);
+		return playedAt >= recentCutoff && playedAt <= Number(asOf);
+	});
+	// Separate recent-only replay on the same prior and model keeps the estimate
+	// on the established TrueSkill scale without counting those results twice.
+	const recentRatings = calculateBaseRatings(recentEvents, asOf);
+	for (const [id, rating] of Object.entries(ratings)) {
+		const recent = recentRatings[id];
+		rating.recentForm = null;
+		rating.recentFormEvents = recent?.games ?? 0;
+		if (recent) {
+			rating.recentSkill = Math.max(0, recent.mu - CONSERVATIVE_K * recent.sigma);
+			rating.recentSkillConfidence = recent.games / (recent.games + 2);
+		} else {
+			rating.recentSkill = null;
+			rating.recentSkillConfidence = 0;
 		}
 	}
-	for (const [id, rating] of Object.entries(ratings)) {
-		const recent = recentScores.get(Number(id));
-		rating.recentForm = recent ? recent.total / recent.count : null;
-		rating.recentFormEvents = recent?.count ?? 0;
-	}
-	return {
-		ratings,
-		standings: getSkillStandings({ skillRatings: ratings })
-	};
+	return { ratings, standings: getSkillStandings({ skillRatings: ratings }, asOf) };
 }
