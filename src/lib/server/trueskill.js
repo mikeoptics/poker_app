@@ -159,7 +159,7 @@ export function getSkillStandings(state, asOf = Date.now()) {
 				games: Number(rating.games) || 0,
 				provisional: Number(rating.games) < 5,
 				recentSkill: rating.recentSkill != null && Number.isFinite(Number(rating.recentSkill)) ? Number(rating.recentSkill) : null,
-				recentSkillEvents: Number(rating.recentFormEvents) || 0,
+				recentSkillEvents: Number(rating.recentSkillEvents) || 0,
 				recentSkillConfidence: Number(rating.recentSkillConfidence) || 0,
 				recentForm: rating.recentForm != null && Number.isFinite(Number(rating.recentForm)) ? Number(rating.recentForm) : null,
 				recentFormEvents: Number(rating.recentFormEvents) || 0
