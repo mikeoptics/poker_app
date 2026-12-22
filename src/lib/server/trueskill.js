@@ -232,7 +232,7 @@ function calculateBaseRatings(events = [], asOf = Date.now()) {
 
 /**
  * MikeMark: mean of the last three completed venue weeks. Actual weekly
- * points receive an 8% compounded age reduction. If a player did not attend,
+ * points receive a 2% compounded age reduction. If a player did not attend,
  * substitute that week's venue average, excluding the player (who is absent).
  * Weeks without a completed/imported venue result are not included.
  */
@@ -265,7 +265,7 @@ export function calculateMikeMark(events = [], asOf = Date.now()) {
 			// An attendee's actual result is used; an absent player receives the
 			// average of that venue's attendees for the same completed week.
 			const points = week.scores.has(id) ? week.scores.get(id) : week.average;
-			total += points * Math.pow(0.92, age);
+			total += points * Math.pow(0.98, age);
 			count += 1;
 		}
 		return [id, count ? total / count : null];
