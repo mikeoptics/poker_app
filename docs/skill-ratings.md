@@ -50,3 +50,8 @@ where `N` is the number of attendees. This replaces the old fixed position multi
 ## Recent form
 
 Recent skill is recalculated from results in the previous three calendar weeks using the same TrueSkill-style opponent comparisons, field-size adjustment and 26-week recency weighting as established skill. It starts from the same neutral prior, so both estimates use the same scale. The public score blends 70% established conservative skill with up to 30% recent conservative skill. The recent component is confidence-weighted by n/(n+2), where n is the number of recent tournaments, limiting the effect of a single result while allowing repeated results to influence the ranking progressively. Recent results are calculated separately and are not counted twice in established skill. They expire from the recent component after 21 days; non-attendance is not treated as a loss. Older finishes remain in established skill.
+
+
+## MikeMark
+
+MikeMark is displayed alongside TrueSkill and is calculated independently from the Redtooth weekly points. It uses the three calendar weeks ending this week. Each played week's points are multiplied by 0.92 raised to the number of weeks old; the adjusted scores are averaged. A week with no attendance is a gap and is omitted from the divisor, not treated as a zero. Therefore, if a player has results in only two of the three weeks, MikeMark is the average of those two age-adjusted scores. Redtooth membership IDs are venue-specific, so scores are not merged across venues.
