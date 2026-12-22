@@ -143,14 +143,14 @@ test('larger fields give a high finish more evidence than a smaller field', () =
 	assert.ok(large.mu > small.mu, `20-player second place (${large.mu}) should exceed four-player first (${small.mu})`);
 });
 
-test('result influence halves at the 52-week reference point', () => {
+test('result influence halves at the 26-week reference point', () => {
 	const now = Date.now();
 	const placements = [
 		{ redtoothId: 1, name: 'A', position: 1 },
 		{ redtoothId: 2, name: 'B', position: 2 }
 	];
 	const recent = calculateSkillRatingsFromEvents([{ completedAt: now, placements }], now).ratings['1'];
-	const old = calculateSkillRatingsFromEvents([{ completedAt: now - 52 * 7 * 24 * 60 * 60 * 1000, placements }], now).ratings['1'];
+	const old = calculateSkillRatingsFromEvents([{ completedAt: now - 26 * 7 * 24 * 60 * 60 * 1000, placements }], now).ratings['1'];
 	const recentGain = recent.mu - 25;
 	const oldGain = old.mu - 25;
 	assert.ok(Math.abs(oldGain / recentGain - 0.5) < 0.01);
@@ -211,7 +211,7 @@ test('repeated podium wins outweigh a much larger volume of lower finishes', () 
 		`five wins plus fifteen missed final tables (${winner.rating}) should outrank twenty fourths (${regular.rating})`);
 });
 
-test('multi-season podium results retain meaningful influence', () => {
+test('multi-season podium results decay substantially across seasons', () => {
 	const now = Date.now();
 	const placements = [
 		{ redtoothId: 1, name: 'Season winner', position: 1 },
@@ -222,5 +222,5 @@ test('multi-season podium results retain meaningful influence', () => {
 	const recent = calculateSkillRatingsFromEvents([{ completedAt: now, placements }], now).ratings['1'];
 	const yearOld = calculateSkillRatingsFromEvents([{ completedAt: now - 52 * 7 * 24 * 60 * 60 * 1000, placements }], now).ratings['1'];
 	assert.ok(yearOld.mu - 25 > 0, 'a one-year-old win should still contribute');
-	assert.ok(Math.abs((yearOld.mu - 25) / (recent.mu - 25) - 0.5) < 0.01);
+	assert.ok(Math.abs((yearOld.mu - 25) / (recent.mu - 25) - 0.25) < 0.01);
 });
