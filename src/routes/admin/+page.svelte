@@ -103,8 +103,11 @@
 		void loadLeaderboard();
 		networkTimer = setInterval(() => { void loadNetwork(); void loadLeaderboard(); }, 30000);
 		pollTimer = setInterval(() => {
-			if (scan.active || scan.status === 'running' || scan.status === 'idle') void loadScan();
-		}, 2000);
+			// Poll only while a scan is actually running. The old idle check
+			// caused the directory endpoint to be requested every two seconds
+			// indefinitely, making the admin page appear to keep refreshing.
+			if (scan.active || scan.status === 'running') void loadScan();
+		}, 5000);
 		return () => { clearInterval(pollTimer); clearInterval(networkTimer); };
 	});
 </script>
