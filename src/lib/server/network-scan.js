@@ -212,10 +212,16 @@ async function runNetworkScan() {
 			setNetworkScanState('last_directory_scan_at', Date.now());
 		}
 		const total = getNetworkVenueCount();
+		const historyOffset = Number(getNetworkScanState('history_season_offset', '1'));
+		const historySeason = getSeason(new Date(), -historyOffset);
 		let offset = Number(getNetworkScanState('venue_cursor', '0'));
 		while (offset < total) {
 			const batch = listNetworkVenues(VENUE_BATCH_SIZE, offset);
-			const results = await mapLimit(batch, 2, (venue) => scanVenue(venue, season, runId));
+			const results = await mapLimit(batch, 2, async (venue) => {
+				const current = await scanVenue(venue, season, runId);
+				const historical = await scanVenue(venue, historySeason, runId);
+				return { current, historical };
+			});
 			for (let index = 0; index < results.length; index++) {
 				const result = results[index];
 				if (result?.error) {
@@ -223,16 +229,18 @@ async function runNetworkScan() {
 					updateNetworkVenue(batch[index].venueId, result.error);
 				} else {
 					venuesScanned++;
-					playersSeen += result.players;
-					graphsUpdated += result.graphs;
-					errorCount += result.errors;
+					playersSeen += result.current.players + result.historical.players;
+					graphsUpdated += result.current.graphs + result.historical.graphs;
+					errorCount += result.current.errors + result.historical.errors;
 				}
 			}
 			offset += batch.length;
 			setNetworkScanState('venue_cursor', offset);
-			updateNetworkScanRun(runId, { phase: 'venues', venues_total: total, venues_scanned: offset, players_seen: playersSeen, graphs_updated: graphsUpdated, error_count: errorCount });
+			updateNetworkScanRun(runId, { phase: 'venues + history', venues_total: total, venues_scanned: offset, players_seen: playersSeen, graphs_updated: graphsUpdated, error_count: errorCount });
 		}
 		setNetworkScanState('venue_cursor', '0');
+		setNetworkScanState('history_season_offset', historyOffset + 1);
+		setNetworkScanState('last_history_season', `${historySeason.yearId}-${historySeason.season}`);
 		const ratings = await recalculateRatings();
 		const completedAt = Date.now();
 		setNetworkScanState('last_success_at', completedAt);
@@ -268,6 +276,8 @@ export function getNetworkScanStatus() {
 		lastSuccessAt: Number(getNetworkScanState('last_success_at', '0')) || null,
 		lastDirectoryScanAt: Number(getNetworkScanState('last_directory_scan_at', '0')) || null,
 		lastSeason: getNetworkScanState('last_season'),
+		lastHistorySeason: getNetworkScanState('last_history_season'),
+		historySeasonOffset: Number(getNetworkScanState('history_season_offset', '1')),
 		active: Boolean(activePromise)
 	};
 }
