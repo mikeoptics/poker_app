@@ -15,7 +15,7 @@
 	async function loadScan(force = false) {
 		if (force) refreshing = true;
 		try {
-			const response = await fetch('/api/admin/venues', { method: force ? 'POST' : 'GET' });
+			const response = await fetch('/api/admin/venues');
 			const data = await response.json();
 			if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to load venue scan.');
 			scan = data;
@@ -44,12 +44,12 @@
 		location.href = '/admin/login';
 	}
 
-	const currentUploads = $derived(scan.venues.filter((venue) => venue.uploadStatus === 'current').length);
-	const behindUploads = $derived(scan.venues.filter((venue) => venue.uploadStatus === 'behind').length);
+	const scannedVenues = $derived(scan.venues.filter((venue) => venue.lastScannedAt).length);
+	const venueErrors = $derived(scan.venues.filter((venue) => venue.lastError).length);
 
 	const filteredVenues = $derived(scan.venues.filter((venue) => {
 		const term = search.trim().toLowerCase();
-		return !term || String(venue.venueId).includes(term) || venue.venueName.toLowerCase().includes(term) || venue.eventDay.toLowerCase().includes(term);
+		return !term || String(venue.venueId).includes(term) || venue.venueName.toLowerCase().includes(term);
 	}));
 
 	onMount(() => {
@@ -68,7 +68,7 @@
 <div class="admin-shell">
 	<header>
 		<div><p class="eyebrow">STACKS / ADMIN</p><h1>Redtooth venues</h1><p class="muted">Season {scan.season ?? '—'} · Week {scan.currentWeek ?? '—'} of 13</p></div>
-		<div class="actions"><button class="secondary" onclick={() => loadScan(true)} disabled={refreshing || scan.scanning}>{refreshing || scan.scanning ? 'Scanning…' : 'Rescan venues'}</button><button class="quiet" onclick={logout}>Sign out</button></div>
+		<div class="actions"><button class="secondary" onclick={() => loadScan()} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh directory'}</button><button class="quiet" onclick={logout}>Sign out</button></div>
 	</header>
 
 	{#if error}<p class="error">{error}</p>{/if}
@@ -96,11 +96,11 @@
 	{#if scan.lastError}<p class="warning">{scan.lastError}</p>{/if}
 
 	<section class="stats">
-		<div><span>Valid venues</span><strong>{scan.venues.length.toLocaleString('en-GB')}</strong></div>
-		<div><span>IDs checked</span><strong>{scan.checked.toLocaleString('en-GB')}</strong></div>
-		<div><span>Scan status</span><strong class:gold={scan.status === 'scanning'}>{scan.status === 'complete' ? 'Complete' : scan.status === 'scanning' ? 'In progress' : scan.status}</strong></div>
-		<div><span>Uploaded this week</span><strong>{currentUploads.toLocaleString('en-GB')}</strong></div>
-		<div><span>Behind this week</span><strong>{behindUploads.toLocaleString('en-GB')}</strong></div>
+		<div><span>Registered venues</span><strong>{scan.venueCount.toLocaleString('en-GB')}</strong></div>
+		<div><span>Venues scanned</span><strong>{scannedVenues.toLocaleString('en-GB')}</strong></div>
+		<div><span>Network scan</span><strong class:gold={scan.status === 'running'}>{scan.status === 'complete' ? 'Complete' : scan.status === 'running' ? 'In progress' : scan.status}</strong></div>
+		<div><span>Scan errors</span><strong>{venueErrors.toLocaleString('en-GB')}</strong></div>
+		<div><span>Players</span><strong>{scan.playerCount.toLocaleString('en-GB')}</strong></div>
 	</section>
 
 	<div class="table-heading"><h2>Venue directory</h2><input bind:value={search} placeholder="Search venue, day or ID" aria-label="Search venues" /></div>
@@ -108,13 +108,13 @@
 	{:else if scan.scanning && !scan.venues.length}<div class="empty">Checking Redtooth venue IDs. The list will populate as valid venues are found.</div>
 	{:else if !filteredVenues.length}<div class="empty">{scan.status === 'complete' ? 'No venues matched your search.' : 'No venues found yet.'}</div>
 	{:else}
-		<div class="table-wrap"><table><thead><tr><th>Venue</th><th>Event day</th><th>ID</th><th>Latest upload</th><th>Status</th></tr></thead><tbody>
+		<div class="table-wrap"><table><thead><tr><th>Venue</th><th>ID</th><th>Last scanned</th><th>Status</th></tr></thead><tbody>
 			{#each filteredVenues as venue (venue.venueId)}
-				<tr><td><a href={'/admin/' + venue.venueId}>{venue.venueName}</a></td><td>{venue.eventDay}</td><td class="number">{venue.venueId}</td><td class="number">{venue.latestWeek === null ? 'Unknown' : 'Week ' + venue.latestWeek + ' / ' + scan.currentWeek}</td><td><span class="status" class:current={venue.uploadStatus === 'current'} class:behind={venue.uploadStatus === 'behind'} class:ahead={venue.uploadStatus === 'ahead'}>{venue.uploadStatus === 'current' ? 'Up to date' : venue.uploadStatus === 'behind' ? 'Behind' : venue.uploadStatus === 'ahead' ? 'Ahead of calendar' : 'Unknown'}</span></td></tr>
+				<tr><td><a href={'/admin/' + venue.venueId}>{venue.venueName}</a>{#if venue.lastError}<p class="muted">{venue.lastError}</p>{/if}</td><td class="number">{venue.venueId}</td><td class="number">{venue.lastScannedAt ? new Date(venue.lastScannedAt).toLocaleString('en-GB') : 'Not scanned yet'}</td><td><span class="status" class:current={venue.uploadStatus === 'scanned'} class:behind={venue.uploadStatus === 'error'}>{venue.uploadStatus === 'scanned' ? 'Scanned' : venue.uploadStatus === 'error' ? 'Error' : 'Pending'}</span></td></tr>
 			{/each}
 		</tbody></table></div>
 	{/if}
-	<footer>{#if scan.status === 'complete'}Scan completed {scan.completedAt ? new Date(scan.completedAt).toLocaleString('en-GB') : ''}.{:else}Scanning sequential venue IDs from 1. This page updates automatically.{/if}</footer>
+	<footer>{#if scan.lastSuccessAt}Global network data last updated {new Date(scan.lastSuccessAt).toLocaleString('en-GB')}.{:else}Venue directory is populated from the global Redtooth network database.{/if}</footer>
 </div>
 
 <style>
