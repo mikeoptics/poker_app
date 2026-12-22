@@ -143,14 +143,14 @@ test('larger fields give a high finish more evidence than a smaller field', () =
 	assert.ok(large.mu > small.mu, `20-player second place (${large.mu}) should exceed four-player first (${small.mu})`);
 });
 
-test('result influence halves at the eight-week reference point', () => {
+test('result influence halves at the 52-week reference point', () => {
 	const now = Date.now();
 	const placements = [
 		{ redtoothId: 1, name: 'A', position: 1 },
 		{ redtoothId: 2, name: 'B', position: 2 }
 	];
 	const recent = calculateSkillRatingsFromEvents([{ completedAt: now, placements }], now).ratings['1'];
-	const old = calculateSkillRatingsFromEvents([{ completedAt: now - 8 * 7 * 24 * 60 * 60 * 1000, placements }], now).ratings['1'];
+	const old = calculateSkillRatingsFromEvents([{ completedAt: now - 52 * 7 * 24 * 60 * 60 * 1000, placements }], now).ratings['1'];
 	const recentGain = recent.mu - 25;
 	const oldGain = old.mu - 25;
 	assert.ok(Math.abs(oldGain / recentGain - 0.5) < 0.01);
@@ -183,4 +183,44 @@ test('paid podium positions receive progressively stronger rating evidence', () 
 	assert.ok(ratings['3'].mu > ratings['4'].mu, '3rd should receive more rating credit than 4th');
 	assert.ok(ratings['4'].mu > ratings['5'].mu, '4th should receive more rating credit than 5th');
 	assert.ok(ratings['5'].mu > ratings['6'].mu, '5th should receive more rating credit than 6th');
+});
+
+
+test('repeated podium wins outweigh a much larger volume of lower finishes', () => {
+	const now = Date.now();
+	const events = [];
+	for (let week = 1; week <= 20; week++) {
+		events.push({
+			completedAt: now - (20 - week) * 7 * 24 * 60 * 60 * 1000,
+			placements: [
+				{ redtoothId: 1, name: 'Consistent lower finisher', position: 4 },
+				{ redtoothId: 2, name: 'Volatile winner', position: week <= 5 ? 1 : 9 },
+				{ redtoothId: 3, name: 'Field player', position: 2 },
+				{ redtoothId: 4, name: 'Field player 2', position: 3 },
+				{ redtoothId: 5, name: 'Field player 3', position: 5 },
+				{ redtoothId: 6, name: 'Field player 4', position: 6 },
+				{ redtoothId: 7, name: 'Field player 5', position: 7 },
+				{ redtoothId: 8, name: 'Field player 6', position: 8 }
+			]
+		});
+	}
+	const { standings } = calculateSkillRatingsFromEvents(events, now);
+	const winner = standings.find((row) => row.redtoothId === 2);
+	const regular = standings.find((row) => row.redtoothId === 1);
+	assert.ok(winner.rating > regular.rating,
+		`five wins plus fifteen missed final tables (${winner.rating}) should outrank twenty fourths (${regular.rating})`);
+});
+
+test('multi-season podium results retain meaningful influence', () => {
+	const now = Date.now();
+	const placements = [
+		{ redtoothId: 1, name: 'Season winner', position: 1 },
+		{ redtoothId: 2, name: 'Regular', position: 4 },
+		{ redtoothId: 3, name: 'Opponent', position: 2 },
+		{ redtoothId: 4, name: 'Opponent 2', position: 3 }
+	];
+	const recent = calculateSkillRatingsFromEvents([{ completedAt: now, placements }], now).ratings['1'];
+	const yearOld = calculateSkillRatingsFromEvents([{ completedAt: now - 52 * 7 * 24 * 60 * 60 * 1000, placements }], now).ratings['1'];
+	assert.ok(yearOld.mu - 25 > 0, 'a one-year-old win should still contribute');
+	assert.ok(Math.abs((yearOld.mu - 25) / (recent.mu - 25) - 0.5) < 0.01);
 });
