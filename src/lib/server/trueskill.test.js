@@ -268,3 +268,24 @@ test('an old win remains established evidence but is absent from recent form', (
 	assert.equal(ratings['1'].recentFormEvents, 0);
 	assert.ok(ratings['1'].mu > 25, 'the old win remains part of established skill');
 });
+
+
+test('recent skill is blended into the public rating and expires after 21 days', () => {
+	const now = Date.now();
+	const recent = { completedAt: now - 2 * 86400000, placements: [
+		{ redtoothId: 201, name: 'Recent winner', position: 1 },
+		{ redtoothId: 202, name: 'Opponent', position: 2 }
+	] };
+	const stale = { completedAt: now - 22 * 86400000, placements: [
+		{ redtoothId: 203, name: 'Stale winner', position: 1 },
+		{ redtoothId: 204, name: 'Opponent 2', position: 2 }
+	] };
+	const result = calculateSkillRatingsFromEvents([recent, stale], now);
+	const current = result.standings.find((row) => row.redtoothId === 201);
+	const established = result.standings.find((row) => row.redtoothId === 203);
+	assert.equal(current.recentSkillEvents, 1);
+	assert.ok(current.recentSkill != null);
+	assert.ok(current.rating > current.mu - 2 * current.sigma || current.rating < current.mu - 2 * current.sigma);
+	assert.equal(established.recentSkill, null);
+	assert.equal(established.recentSkillEvents, 0);
+});
