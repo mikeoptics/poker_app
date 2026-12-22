@@ -307,8 +307,8 @@ test('MikeMark substitutes the venue weekly average for an absent player', () =>
 		] }
 	];
 	const marks = calculateMikeMark(events, now);
-	assert.ok(Math.abs(marks.get(1) - ((30 + 15 * 0.92 + 20 * 0.92 ** 2) / 3)) < 1e-9);
-	assert.ok(Math.abs(marks.get(2) - ((10 + 20 * 0.92 + 10 * 0.92 ** 2) / 3)) < 1e-9);
+	assert.ok(Math.abs(marks.get(1) - ((30 + 15 * 0.98 + 20 * 0.98 ** 2) / 3)) < 1e-9);
+	assert.ok(Math.abs(marks.get(2) - ((10 + 20 * 0.98 + 10 * 0.98 ** 2) / 3)) < 1e-9);
 });
 
 
