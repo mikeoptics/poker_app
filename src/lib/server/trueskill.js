@@ -16,11 +16,11 @@ const TAU = 25 / 300;
 // Inactivity increases uncertainty without directly erasing established skill.
 const INACTIVITY_TAU_PER_SQRT_WEEK = 25 / 30;
 const WEEK = 7 * 24 * 60 * 60 * 1000;
-// Stretched exponential: exactly 50% influence at eight weeks, with a
+// Stretched exponential: exactly 50% influence at 52 weeks, with a
 // longer tail than ordinary exponential decay (exponent < 1).
-const RESULT_HALF_LIFE_WEEKS = 8;
+const RESULT_HALF_LIFE_WEEKS = 52;
 const RESULT_DECAY_EXPONENT = 0.7;
-const CONSERVATIVE_K = 3;
+const CONSERVATIVE_K = 2;
 const MIN_SIGMA = 0.0001;
 
 // Podium finishes are paid positions and should carry disproportionate
@@ -28,16 +28,16 @@ const MIN_SIGMA = 0.0001;
 // group, so a win over the field from 1st is more meaningful than a lower
 // finishing group's win over the players beneath it.
 const POSITION_EVIDENCE_WEIGHT = new Map([
-	[1, 1.8],
-	[2, 1.5],
-	[3, 1.25],
+	[1, 4],
+	[2, 3],
+	[3, 2],
 	[4, 1],
-	[5, 0.85],
-	[6, 0.7],
-	[7, 0.6],
-	[8, 0.5]
+	[5, 0.6],
+	[6, 0.4],
+	[7, 0.25],
+	[8, 0.15]
 ]);
-const LOWER_FINISH_EVIDENCE_WEIGHT = 0.35;
+const LOWER_FINISH_EVIDENCE_WEIGHT = 0.05;
 
 function positionEvidenceWeight(position) {
 	return POSITION_EVIDENCE_WEIGHT.get(position) ?? LOWER_FINISH_EVIDENCE_WEIGHT;
