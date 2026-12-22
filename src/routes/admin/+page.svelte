@@ -57,7 +57,7 @@
 		void loadNetwork();
 		networkTimer = setInterval(() => void loadNetwork(), 5000);
 		pollTimer = setInterval(() => {
-			if (scan.scanning || scan.status === 'idle') void loadScan();
+			if (scan.active || scan.status === 'running' || scan.status === 'idle') void loadScan();
 		}, 2000);
 		return () => { clearInterval(pollTimer); clearInterval(networkTimer); };
 	});
@@ -105,7 +105,7 @@
 
 	<div class="table-heading"><h2>Venue directory</h2><input bind:value={search} placeholder="Search venue, day or ID" aria-label="Search venues" /></div>
 	{#if loading}<p class="muted">Loading venue directory…</p>
-	{:else if scan.scanning && !scan.venues.length}<div class="empty">Checking Redtooth venue IDs. The list will populate as valid venues are found.</div>
+	{:else if scan.active && !scan.venues.length}<div class="empty">Checking Redtooth venue IDs. The list will populate as valid venues are found.</div>
 	{:else if !filteredVenues.length}<div class="empty">{scan.status === 'complete' ? 'No venues matched your search.' : 'No venues found yet.'}</div>
 	{:else}
 		<div class="table-wrap"><table><thead><tr><th>Venue</th><th>ID</th><th>Last scanned</th><th>Status</th></tr></thead><tbody>
