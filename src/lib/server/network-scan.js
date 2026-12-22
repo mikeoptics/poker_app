@@ -204,6 +204,12 @@ async function runNetworkScan() {
 			setNetworkScanState('last_directory_scan_at', Date.now());
 		}
 		const total = getNetworkVenueCount();
+		// Rebuild historical finish snapshots when the partial-results model changes.
+		// Each scan refreshes the current season plus one historical season.
+		if (getNetworkScanState('rating_model_version') !== '2') {
+			setNetworkScanState('history_season_offset', '1');
+			setNetworkScanState('rating_model_version', '2');
+		}
 		const historyOffset = Number(getNetworkScanState('history_season_offset', '1'));
 		const historySeason = getSeason(new Date(), -historyOffset);
 		const historyAvailable = historySeason.yearId >= 1;
