@@ -4,7 +4,7 @@
  * Each player's skill is a Gaussian distribution (mu, sigma). Every attendee
  * is compared with every other attendee using a TrueSkill-style truncated-
  * Gaussian factor. Updates use pre-tournament beliefs and are weighted by
- * field size and the age of the result. The public score is mu - 3*sigma.
+ * field size and the age of the result. The public score is mu - 2*sigma.
  *
  * Redtooth membership IDs are the stable identity key. Guests and unlinked
  * players are deliberately excluded rather than guessed from display names.
@@ -16,10 +16,10 @@ const TAU = 25 / 300;
 // Inactivity increases uncertainty without directly erasing established skill.
 const INACTIVITY_TAU_PER_SQRT_WEEK = 25 / 30;
 const WEEK = 7 * 24 * 60 * 60 * 1000;
-// Stretched exponential: exactly 50% influence at 52 weeks, with a
-// longer tail than ordinary exponential decay (exponent < 1).
-const RESULT_HALF_LIFE_WEEKS = 52;
-const RESULT_DECAY_EXPONENT = 0.7;
+// Exponential decay: evidence halves every 26 weeks. Older results
+// lose influence materially faster than under the previous long-tail model.
+const RESULT_HALF_LIFE_WEEKS = 26;
+const RESULT_DECAY_EXPONENT = 1;
 const CONSERVATIVE_K = 2;
 const MIN_SIGMA = 0.0001;
 
