@@ -165,3 +165,22 @@ test('conservative rating falls gradually during inactivity', () => {
 	assert.ok(absent.rating < active.rating);
 	assert.equal(absent.mu, active.mu);
 });
+
+
+test('paid podium positions receive progressively stronger rating evidence', () => {
+	const now = Date.now();
+	const placements = [
+		{ redtoothId: 1, name: 'First', position: 1 },
+		{ redtoothId: 2, name: 'Second', position: 2 },
+		{ redtoothId: 3, name: 'Third', position: 3 },
+		{ redtoothId: 4, name: 'Fourth', position: 4 },
+		{ redtoothId: 5, name: 'Fifth', position: 5 },
+		{ redtoothId: 6, name: 'Sixth', position: 6 }
+	];
+	const { ratings } = calculateSkillRatingsFromEvents([{ completedAt: now, placements }], now);
+	assert.ok(ratings['1'].mu > ratings['2'].mu, '1st should receive more rating credit than 2nd');
+	assert.ok(ratings['2'].mu > ratings['3'].mu, '2nd should receive more rating credit than 3rd');
+	assert.ok(ratings['3'].mu > ratings['4'].mu, '3rd should receive more rating credit than 4th');
+	assert.ok(ratings['4'].mu > ratings['5'].mu, '4th should receive more rating credit than 5th');
+	assert.ok(ratings['5'].mu > ratings['6'].mu, '5th should receive more rating credit than 6th');
+});
