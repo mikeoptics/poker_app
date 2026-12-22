@@ -36,7 +36,7 @@ Global ratings are recalculated after a network scan and read from the database 
 
 ## Rating model
 
-Both ratings use Gaussian skill estimates (mean and uncertainty), with a conservative public score of `mu - 3*sigma`. The multi-player update is an approximation using adjacent finishing groups, not Microsoft's full factor-graph/expectation-propagation implementation. Ratings are recalculated from Redtooth history when a player profile is requested.
+Both ratings use Gaussian skill estimates (mean and uncertainty), with a conservative public score of `mu - 2*sigma`. The multi-player update is an approximation using adjacent finishing groups, not Microsoft's full factor-graph/expectation-propagation implementation. Ratings are recalculated from Redtooth history when a player profile is requested.
 
 
 ## Field-size-adjusted finishing weight
@@ -49,4 +49,4 @@ where `N` is the number of attendees. This replaces the old fixed position multi
 
 ## Recent form
 
-Recent form is the average field-size-adjusted finishing score from events in the previous three calendar weeks. It is not the last three events attended: a result ages out of this signal after three weeks even if the player has not returned. Non-attendance is not recorded as a poor result. Recent form is exposed as a separate signal and is not added to established skill a second time. Older finishes remain in the established rating with the 26-week evidence half-life.
+Recent skill is recalculated from results in the previous three calendar weeks using the same TrueSkill-style opponent comparisons, field-size adjustment and 26-week recency weighting as established skill. It starts from the same neutral prior, so both estimates use the same scale. The public score blends 70% established conservative skill with up to 30% recent conservative skill. The recent component is confidence-weighted by n/(n+2), where n is the number of recent tournaments, limiting the effect of a single result while allowing repeated results to influence the ranking progressively. Recent results are calculated separately and are not counted twice in established skill. They expire from the recent component after 21 days; non-attendance is not treated as a loss. Older finishes remain in established skill.
