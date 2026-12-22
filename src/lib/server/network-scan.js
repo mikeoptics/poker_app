@@ -214,12 +214,13 @@ async function runNetworkScan() {
 		const total = getNetworkVenueCount();
 		const historyOffset = Number(getNetworkScanState('history_season_offset', '1'));
 		const historySeason = getSeason(new Date(), -historyOffset);
+		const historyAvailable = historySeason.yearId >= 1;
 		let offset = Number(getNetworkScanState('venue_cursor', '0'));
 		while (offset < total) {
 			const batch = listNetworkVenues(VENUE_BATCH_SIZE, offset);
 			const results = await mapLimit(batch, 2, async (venue) => {
 				const current = await scanVenue(venue, season, runId);
-				const historical = await scanVenue(venue, historySeason, runId);
+				const historical = historyAvailable ? await scanVenue(venue, historySeason, runId) : { players: 0, graphs: 0, errors: 0 };
 				return { current, historical };
 			});
 			for (let index = 0; index < results.length; index++) {
@@ -239,8 +240,10 @@ async function runNetworkScan() {
 			updateNetworkScanRun(runId, { phase: 'venues + history', venues_total: total, venues_scanned: offset, players_seen: playersSeen, graphs_updated: graphsUpdated, error_count: errorCount });
 		}
 		setNetworkScanState('venue_cursor', '0');
-		setNetworkScanState('history_season_offset', historyOffset + 1);
-		setNetworkScanState('last_history_season', `${historySeason.yearId}-${historySeason.season}`);
+		if (historyAvailable) {
+			setNetworkScanState('history_season_offset', historyOffset + 1);
+			setNetworkScanState('last_history_season', `${historySeason.yearId}-${historySeason.season}`);
+		}
 		const ratings = await recalculateRatings();
 		const completedAt = Date.now();
 		setNetworkScanState('last_success_at', completedAt);
