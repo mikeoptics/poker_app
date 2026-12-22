@@ -293,7 +293,7 @@ test('recent skill is blended into the public rating and expires after 21 days',
 });
 
 
-test('MikeMark substitutes the venue weekly average for an absent player', () => {
+test('MMark averages every played week in the rolling 52-week window with 2% weekly decay', () => {
 	const now = Date.UTC(2026, 11, 22);
 	const events = [
 		{ completedAt: now, placements: [
@@ -304,11 +304,18 @@ test('MikeMark substitutes the venue weekly average for an absent player', () =>
 		] },
 		{ completedAt: now - 2 * WEEK, placements: [
 			{ redtoothId: 1, points: 20 }, { redtoothId: 2, points: 10 }
+		] },
+		{ completedAt: now - 10 * WEEK, placements: [
+			{ redtoothId: 1, points: 40 }
+		] },
+		{ completedAt: now - 53 * WEEK, placements: [
+			{ redtoothId: 1, points: 1000 }
 		] }
 	];
 	const marks = calculateMikeMark(events, now);
-	assert.ok(Math.abs(marks.get(1) - ((30 + 15 * 0.98 + 20 * 0.98 ** 2) / 3)) < 1e-9);
-	assert.ok(Math.abs(marks.get(2) - ((10 + 20 * 0.98 + 10 * 0.98 ** 2) / 3)) < 1e-9);
+	assert.ok(Math.abs(marks.get(1) - ((30 + 20 * 0.98 ** 2 + 40 * 0.98 ** 10) / 3)) < 1e-9);
+	assert.ok(Math.abs(marks.get(2) - ((10 + 20 * 0.98) / 2)) < 1e-9);
+	assert.ok(Math.abs(marks.get(3) - 10) < 1e-9);
 });
 
 
