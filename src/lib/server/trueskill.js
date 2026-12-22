@@ -13,6 +13,11 @@ const MU = 25;
 const SIGMA = 25 / 3;
 const BETA = 25 / 6;
 const TAU = 25 / 300;
+// Skill uncertainty grows during inactivity. At roughly one year away,
+// process noise adds about six points of sigma, making recent results more
+// influential without deleting the player's established skill estimate.
+const INACTIVITY_TAU_PER_SQRT_WEEK = 25 / 30;
+const WEEK = 7 * 24 * 60 * 60 * 1000;
 const CONSERVATIVE_K = 3;
 const MIN_SIGMA = 0.0001;
 
@@ -46,6 +51,10 @@ function applyMatch(ratings, placements, playedAt) {
 		let rating = ratings[id];
 		if (!rating) rating = ratings[id] = { redtoothId: Number(id), name: String(player.name ?? 'Player'), mu: MU, sigma: SIGMA, games: 0, lastPlayedAt: null };
 		rating.name = String(player.name ?? rating.name ?? 'Player');
+		if (Number.isFinite(rating.lastPlayedAt) && playedAt > rating.lastPlayedAt) {
+			const inactiveWeeks = (playedAt - rating.lastPlayedAt) / WEEK;
+			rating.sigma = Math.sqrt(rating.sigma ** 2 + INACTIVITY_TAU_PER_SQRT_WEEK ** 2 * inactiveWeeks);
+		}
 		rating.sigma = Math.sqrt(rating.sigma ** 2 + TAU ** 2);
 		group.players.push({ id, rating });
 	}
@@ -139,7 +148,10 @@ export function calculateSkillRatingsFromEvents(events = []) {
 		return order(a) - order(b) || Number(a.completedAt || 0) - Number(b.completedAt || 0);
 	});
 	for (const event of orderedEvents) {
-		applyMatch(ratings, Array.isArray(event.placements) ? event.placements : [], Number(event.completedAt) || Date.now());
+		// Event timestamps must be supplied by the source data. A deterministic
+		// fallback keeps rebuilds reproducible when older records lack one.
+		const fallback = Date.UTC(2000 + Number(event.yearId || 0), Number(event.season || 1) - 1, 1) + Math.max(0, Number(event.weekNumber || 1) - 1) * WEEK;
+		applyMatch(ratings, Array.isArray(event.placements) ? event.placements : [], Number(event.completedAt) || fallback);
 	}
 	return {
 		ratings,
