@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateSkillRatingsFromEvents, getSkillStandings, rankPlayersByPoints, rankTopEightByPoints } from './trueskill.js';
+import { calculateMikeMark, calculateSkillRatingsFromEvents, getSkillStandings, rankPlayersByPoints, rankTopEightByPoints } from './trueskill.js';
 
 function event(id, placements, index = 1) {
 	return { eventId: String(id), yearId: 20, season: 4, weekNumber: index, completedAt: Date.now() + index * 1000, placements };
@@ -290,4 +290,23 @@ test('recent skill is blended into the public rating and expires after 21 days',
 	assert.ok(Math.abs(current.rating - (establishedScore * (1 - expectedRecentWeight) + current.recentSkill * expectedRecentWeight)) < 1e-9);
 	assert.equal(established.recentSkill, null);
 	assert.equal(established.recentSkillEvents, 0);
+});
+
+
+test('MikeMark substitutes the venue weekly average for an absent player', () => {
+	const now = Date.UTC(2026, 11, 22);
+	const events = [
+		{ completedAt: now, placements: [
+			{ redtoothId: 1, points: 30 }, { redtoothId: 2, points: 10 }
+		] },
+		{ completedAt: now - WEEK, placements: [
+			{ redtoothId: 2, points: 20 }, { redtoothId: 3, points: 10 }
+		] },
+		{ completedAt: now - 2 * WEEK, placements: [
+			{ redtoothId: 1, points: 20 }, { redtoothId: 2, points: 10 }
+		] }
+	];
+	const marks = calculateMikeMark(events, now);
+	assert.ok(Math.abs(marks.get(1) - ((30 + 15 * 0.92 + 20 * 0.92 ** 2) / 3)) < 1e-9);
+	assert.ok(Math.abs(marks.get(2) - ((10 + 20 * 0.92 + 10 * 0.92 ** 2) / 3)) < 1e-9);
 });
