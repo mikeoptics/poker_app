@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { calculateSkillRatingsFromEvents } from './trueskill.js';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const DATA_ROOT = path.join(PROJECT_ROOT, '.data');
@@ -321,8 +322,17 @@ export function readNetworkRating(membershipId) {
 }
 
 /** Return the global TrueSkill leaderboard, ordered by conservative skill score. */
-export function listNetworkRatings({ query = '', limit = 100 } = {}) {
-	const rows = database.prepare('SELECT membership_id, name, rating_json FROM network_ratings').all();
+export function listNetworkRatings({ query = '', limit = 100, venueId = '' } = {}) {
+	let rows;
+	if (venueId) {
+		const venueEvents = getNetworkRatingEvents().filter((event) => event.venueId === String(venueId));
+		const calculated = calculateSkillRatingsFromEvents(venueEvents);
+		rows = calculated.standings.map((rating) => ({
+			membership_id: rating.redtoothId, name: rating.name, rating_json: JSON.stringify(rating)
+		}));
+	} else {
+		rows = database.prepare('SELECT membership_id, name, rating_json FROM network_ratings').all();
+	}
 	const term = String(query).trim().toLocaleLowerCase();
 	const allStandings = rows.map((row) => {
 		const rating = JSON.parse(String(row.rating_json));
