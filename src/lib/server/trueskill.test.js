@@ -285,7 +285,9 @@ test('recent skill is blended into the public rating and expires after 21 days',
 	const established = result.standings.find((row) => row.redtoothId === 203);
 	assert.equal(current.recentSkillEvents, 1);
 	assert.ok(current.recentSkill != null);
-	assert.ok(current.rating > current.mu - 2 * current.sigma || current.rating < current.mu - 2 * current.sigma);
+	const establishedScore = Math.max(0, current.mu - 2 * current.sigma);
+	const expectedRecentWeight = 0.30 * (1 / 3);
+	assert.ok(Math.abs(current.rating - (establishedScore * (1 - expectedRecentWeight) + current.recentSkill * expectedRecentWeight)) < 1e-9);
 	assert.equal(established.recentSkill, null);
 	assert.equal(established.recentSkillEvents, 0);
 });
