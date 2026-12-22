@@ -143,6 +143,23 @@ export function rankPlayersByPoints(players = []) {
 }
 
 /**
+ * Build a partial tournament result from Redtooth weekly points.
+ * Positive points identify attendees. Only the top eight positions are known;
+ * all other attendees are retained as one tied lower group, never assigned
+ * invented finishing positions. Ties at eighth are kept in the top group.
+ */
+export function rankTopEightByPoints(players = []) {
+	const attendees = rankPlayersByPoints(players.filter((player) => Number(player.points) > 0));
+	const knownTopEight = attendees.filter((player) => player.position <= 8);
+	if (!knownTopEight.length) return [];
+	const lowerGroupPosition = Math.max(9, ...knownTopEight.map((player) => player.position + 1));
+	return attendees.map((player) => ({
+		...player,
+		position: player.position <= 8 ? player.position : lowerGroupPosition
+	}));
+}
+
+/**
  * Calculate ratings exclusively from imported Redtooth finishing-position
  * records. No STACKS tournament state or skillHistory is consulted.
  * @param {Array<{completedAt?: number, yearId?: number, season?: number, weekNumber?: number, placements: Array<{redtoothId:number|string,name?:string,position:number}>}>} events
