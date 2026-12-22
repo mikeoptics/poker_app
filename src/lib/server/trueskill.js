@@ -231,29 +231,44 @@ function calculateBaseRatings(events = [], asOf = Date.now()) {
 
 
 /**
- * MikeMark: mean of the last three calendar-week point scores, with an 8%
- * compounded reduction for each week of age. Missed weeks are gaps: they are
- * excluded from the divisor rather than treated as zero-point results.
+ * MikeMark: mean of the last three completed venue weeks. Actual weekly
+ * points receive an 8% compounded age reduction. If a player did not attend,
+ * substitute that week's venue average, excluding the player (who is absent).
+ * Weeks without a completed/imported venue result are not included.
  */
 export function calculateMikeMark(events = [], asOf = Date.now()) {
-	const byPlayer = new Map();
+	const weeks = new Map();
+	const players = new Map();
 	for (const event of events) {
 		const playedAt = Number(event.completedAt);
 		if (!Number.isFinite(playedAt) || playedAt > Number(asOf)) continue;
 		const ageWeeks = Math.round((Number(asOf) - playedAt) / WEEK);
 		if (ageWeeks < 0 || ageWeeks > 2) continue;
+		const scores = new Map();
 		for (const player of Array.isArray(event.placements) ? event.placements : []) {
 			const id = Number(player.redtoothId);
 			const points = Number(player.points);
 			if (!Number.isSafeInteger(id) || id <= 0 || !Number.isFinite(points) || points <= 0) continue;
-			if (!byPlayer.has(id)) byPlayer.set(id, new Map());
-			// A membership ID belongs to one venue, so one weekly result is expected.
-			byPlayer.get(id).set(ageWeeks, points);
+			scores.set(id, points);
+			players.set(id, true);
 		}
+		if (scores.size) weeks.set(ageWeeks, scores);
 	}
-	return new Map([...byPlayer].map(([id, weeks]) => {
-		const adjusted = [...weeks].map(([age, points]) => points * Math.pow(0.92, age));
-		return [id, adjusted.reduce((sum, value) => sum + value, 0) / adjusted.length];
+	const averages = new Map([...weeks].map(([age, scores]) => {
+		const total = [...scores.values()].reduce((sum, points) => sum + points, 0);
+		return [age, { scores, average: total / scores.size }];
+	}));
+	return new Map([...players.keys()].map((id) => {
+		let total = 0;
+		let count = 0;
+		for (const [age, week] of averages) {
+			// An attendee's actual result is used; an absent player receives the
+			// average of that venue's attendees for the same completed week.
+			const points = week.scores.has(id) ? week.scores.get(id) : week.average;
+			total += points * Math.pow(0.92, age);
+			count += 1;
+		}
+		return [id, count ? total / count : null];
 	}));
 }
 
