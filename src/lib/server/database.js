@@ -344,7 +344,7 @@ export function listNetworkRatings({ query = '', limit = 100, venueId = '' } = {
 			sigma: Number(rating.sigma) || 0,
 			games: Number(rating.games) || 0,
 			provisional: Boolean(rating.provisional) || Number(rating.games) < 5,
-			recentForm: Number.isFinite(Number(rating.recentForm)) ? Number(rating.recentForm) : null,
+			recentForm: rating.recentForm != null && Number.isFinite(Number(rating.recentForm)) ? Number(rating.recentForm) : null,
 			recentFormEvents: Number(rating.recentFormEvents) || 0
 		};
 	}).sort((a, b) => Number(a.provisional) - Number(b.provisional) || b.rating - a.rating || b.mu - a.mu || a.name.localeCompare(b.name));
