@@ -1,7 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	/** @type {any} */
-	let scan = $state({ status: 'idle', venues: [], checked: 0, nextId: 1, currentWeek: 1, scanning: false, lastError: '' });
+	let scan = $state({ status: 'idle', venues: [], venueCount: 0, playerCount: 0, checked: 0, nextId: 1, currentWeek: 1, scanning: false, active: false, lastError: '', lastSuccessAt: null });
 	/** @type {any} */
 	let network = $state({ status: 'idle', venueCount: 0, playerCount: 0, lastSuccessAt: null, run: null, active: false });
 	let loading = $state(true);
@@ -80,15 +80,15 @@
 		</div>
 		<div class="network-actions">
 			<div class="network-stats">
-				<span><strong>{network.venueCount.toLocaleString('en-GB')}</strong> venues</span>
-				<span><strong>{network.playerCount.toLocaleString('en-GB')}</strong> players</span>
+				<span><strong>{(network.venueCount ?? 0).toLocaleString('en-GB')}</strong> venues</span>
+				<span><strong>{(network.playerCount ?? 0).toLocaleString('en-GB')}</strong> players</span>
 				<span><strong>{network.status === 'running' ? 'Scanning' : network.status === 'complete' ? (network.run?.errorCount ? 'Complete with errors' : 'Up to date') : network.status}</strong> status</span>
 			</div>
 			<button class="secondary" onclick={() => loadNetwork(true)} disabled={network.active}>Run network scan</button>
 		</div>
 		{#if network.run}
 			{#if network.run.lastError}<p class="network-progress">Last error: {network.run.lastError}</p>{/if}
-			<p class="network-progress">{network.run.phase} · {network.run.venuesScanned.toLocaleString('en-GB')} / {network.run.venuesTotal.toLocaleString('en-GB')} · {network.run.graphsUpdated.toLocaleString('en-GB')} player graphs · {network.run.errorCount} errors</p>
+			<p class="network-progress">{network.run.phase} · {(network.run.venuesScanned ?? 0).toLocaleString('en-GB')} / {(network.run.venuesTotal ?? 0).toLocaleString('en-GB')} · {(network.run.graphsUpdated ?? 0).toLocaleString('en-GB')} player graphs · {network.run.errorCount} errors</p>
 		{/if}
 		<p class="network-progress">Last successful update: {network.lastSuccessAt ? new Date(network.lastSuccessAt).toLocaleString('en-GB') : 'Not yet completed'}{network.lastSeason ? ' · Season ' + network.lastSeason : ''}</p>
 	</section>
@@ -96,11 +96,11 @@
 	{#if scan.lastError}<p class="warning">{scan.lastError}</p>{/if}
 
 	<section class="stats">
-		<div><span>Registered venues</span><strong>{scan.venueCount.toLocaleString('en-GB')}</strong></div>
+		<div><span>Registered venues</span><strong>{(scan.venueCount ?? 0).toLocaleString('en-GB')}</strong></div>
 		<div><span>Venues scanned</span><strong>{scannedVenues.toLocaleString('en-GB')}</strong></div>
 		<div><span>Network scan</span><strong class:gold={scan.status === 'running'}>{scan.status === 'complete' ? 'Complete' : scan.status === 'running' ? 'In progress' : scan.status}</strong></div>
 		<div><span>Scan errors</span><strong>{venueErrors.toLocaleString('en-GB')}</strong></div>
-		<div><span>Players</span><strong>{scan.playerCount.toLocaleString('en-GB')}</strong></div>
+		<div><span>Players</span><strong>{(scan.playerCount ?? 0).toLocaleString('en-GB')}</strong></div>
 	</section>
 
 	<div class="table-heading"><h2>Venue directory</h2><input bind:value={search} placeholder="Search venue, day or ID" aria-label="Search venues" /></div>
@@ -133,7 +133,7 @@
 	.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:28px 0}.stats>div{padding:18px;border:1px solid #444247;border-radius:12px;background:#222225}.stats span,.stats strong{display:block}.stats span{color:#AAA5A0;font-size:.8rem}.stats strong{font-size:1.7rem;margin-top:7px}.gold{color:#98483D}
 	.table-heading{margin:32px 0 14px}.table-heading h2{margin:0;font-size:1.15rem}input{width:min(320px,100%);padding:11px 13px;border:1px solid #444247;border-radius:8px;background:#222225;color:#fff;font:inherit}
 	.table-wrap{overflow:auto;border:1px solid #444247;border-radius:12px}table{width:100%;border-collapse:collapse;min-width:680px}th,td{text-align:left;padding:14px 16px;border-bottom:1px solid #2b3035}th{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#929ba3;background:#222225}tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#1b2024}td a{color:#F1EEE9;text-decoration:none;font-weight:650}td a:hover{color:#98483D}.number{font-variant-numeric:tabular-nums}
-	.status{display:inline-block;padding:5px 9px;border-radius:20px;background:#444247;color:#c4cbd0;font-size:.76rem}.status.current{background:#18352a;color:#8ed0aa}.status.behind{background:#402323;color:#edaaaa}.status.ahead{background:#33304a;color:#c6b8ef}
+	.status{display:inline-block;padding:5px 9px;border-radius:20px;background:#444247;color:#c4cbd0;font-size:.76rem}.status.current{background:#18352a;color:#8ed0aa}.status.behind{background:#402323;color:#edaaaa}
 	.empty{padding:36px;text-align:center;color:#AAA5A0;border:1px dashed #3b4249;border-radius:12px}.error,.warning{padding:12px 14px;border-radius:8px;background:#3c2525;color:#f0b4b4}.warning{background:#3c3423;color:#e4ca8b}footer{margin-top:20px;font-size:.8rem}
 	@media(max-width:850px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:650px){header,.table-heading{align-items:flex-start;flex-direction:column}.stats{gap:8px}.stats>div{padding:12px}.stats strong{font-size:1.35rem}.table-heading input{width:100%}}
 
