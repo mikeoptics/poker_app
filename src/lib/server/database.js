@@ -236,8 +236,10 @@ export function getNetworkVenueCount() {
 	return Number(database.prepare('SELECT COUNT(*) AS count FROM network_venues WHERE active=1').get().count);
 }
 export function listNetworkVenues(limit = 100, offset = 0) {
-	return database.prepare('SELECT venue_id AS venueId, venue_name AS venueName FROM network_venues WHERE active=1 ORDER BY venue_id LIMIT ? OFFSET ?').all(limit, offset)
-		.map((row) => ({ venueId: String(row.venueId), venueName: String(row.venueName) }));
+	return database.prepare(`SELECT venue_id AS venueId, venue_name AS venueName, last_scanned_at AS lastScannedAt, last_error AS lastError
+		FROM network_venues WHERE active=1 ORDER BY venue_name COLLATE NOCASE, venue_id LIMIT ? OFFSET ?`).all(limit, offset)
+		.map((row) => ({ venueId: String(row.venueId), venueName: String(row.venueName),
+			lastScannedAt: row.lastScannedAt == null ? null : Number(row.lastScannedAt), lastError: row.lastError || '' }));
 }
 export function updateNetworkVenue(venueId, error = null) {
 	database.prepare('UPDATE network_venues SET last_scanned_at=?, last_error=? WHERE venue_id=?')
