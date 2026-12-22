@@ -204,47 +204,50 @@ async function runNetworkScan() {
 			setNetworkScanState('last_directory_scan_at', Date.now());
 		}
 		const total = getNetworkVenueCount();
-		// Rebuild historical finish snapshots when the partial-results model changes.
-		// Each scan refreshes the current season plus one historical season.
-		if (getNetworkScanState('rating_model_version') !== '2') {
-			setNetworkScanState('history_season_offset', '1');
-			setNetworkScanState('rating_model_version', '2');
+		// Keep a rolling four-season dataset: the current season plus the
+		// three immediately preceding seasons. Previously each weekly scan
+		// imported only one historical season, so the database never contained
+		// enough history for a four-season comparison in a single rebuild.
+		if (getNetworkScanState('rating_model_version') !== '3') {
+			setNetworkScanState('rating_model_version', '3');
 		}
-		const historyOffset = Number(getNetworkScanState('history_season_offset', '1'));
-		const historySeason = getSeason(new Date(), -historyOffset);
-		const historyAvailable = historySeason.yearId >= 1;
+		const historySeasons = [1, 2, 3]
+			.map((weeksBack) => getSeason(new Date(), -weeksBack))
+			.filter((item) => item.yearId >= 1);
 		let offset = Number(getNetworkScanState('venue_cursor', '0'));
-		let historyComplete = historyAvailable;
 		while (offset < total) {
 			const batch = listNetworkVenues(VENUE_BATCH_SIZE, offset);
 			const results = await mapLimit(batch, 2, async (venue) => {
 				const current = await scanVenue(venue, season, runId);
-				const historical = historyAvailable ? await scanVenue(venue, historySeason, runId) : { players: 0, graphs: 0, errors: 0 };
+				const historical = [];
+				for (const historicalSeason of historySeasons) {
+					historical.push(await scanVenue(venue, historicalSeason, runId));
+				}
 				return { current, historical };
 			});
 			for (let index = 0; index < results.length; index++) {
 				const result = results[index];
 				if (result?.error) {
-					historyComplete = false;
 					errorCount++;
 					updateNetworkVenue(batch[index].venueId, result.error);
 				} else {
 					venuesScanned++;
-					playersSeen += result.current.players + result.historical.players;
-					graphsUpdated += result.current.graphs + result.historical.graphs;
-					errorCount += result.current.errors + result.historical.errors;
-					if (result.historical.errors > 0) historyComplete = false;
+					playersSeen += result.current.players;
+					graphsUpdated += result.current.graphs;
+					errorCount += result.current.errors;
+					for (const historical of result.historical) {
+						playersSeen += historical.players;
+						graphsUpdated += historical.graphs;
+						errorCount += historical.errors;
+					}
 				}
 			}
 			offset += batch.length;
 			setNetworkScanState('venue_cursor', offset);
-			updateNetworkScanRun(runId, { phase: 'venues + history', venues_total: total, venues_scanned: offset, players_seen: playersSeen, graphs_updated: graphsUpdated, error_count: errorCount });
+			updateNetworkScanRun(runId, { phase: 'venues + 3 historical seasons', venues_total: total, venues_scanned: offset, players_seen: playersSeen, graphs_updated: graphsUpdated, error_count: errorCount });
 		}
 		setNetworkScanState('venue_cursor', '0');
-		if (historyComplete) {
-			setNetworkScanState('history_season_offset', historyOffset + 1);
-			setNetworkScanState('last_history_season', `${historySeason.yearId}-${historySeason.season}`);
-		}
+		setNetworkScanState('last_history_season', historySeasons.map((item) => `${item.yearId}-${item.season}`).join(', '));
 		const ratings = await recalculateRatings();
 		const completedAt = Date.now();
 		setNetworkScanState('last_success_at', completedAt);
