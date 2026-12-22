@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { calculateSkillRatingsFromEvents } from './trueskill.js';
+import { calculateMikeMark, calculateSkillRatingsFromEvents } from './trueskill.js';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const DATA_ROOT = path.join(PROJECT_ROOT, '.data');
@@ -285,7 +285,7 @@ export function saveNetworkFinishes(venueId, yearId, season, weekNumber, placeme
 }
 export function getNetworkRatingEvents() {
 	const rows = database.prepare(`SELECT venue_id AS venueId, year_id AS yearId, season, week_number AS weekNumber,
-		membership_id AS redtoothId, player_name AS name, position
+		membership_id AS redtoothId, player_name AS name, points, position
 		FROM network_finishes ORDER BY year_id, season, week_number, venue_id, position`).all();
 	const events = new Map();
 	for (const row of rows) {
@@ -302,7 +302,7 @@ export function getNetworkRatingEvents() {
 			events.set(key, { eventId: key, venueId: String(row.venueId), yearId: Number(row.yearId),
 				season: Number(row.season), weekNumber: Number(row.weekNumber), completedAt, placements: [] });
 		}
-		events.get(key).placements.push({ redtoothId: Number(row.redtoothId), name: String(row.name), position: Number(row.position) });
+		events.get(key).placements.push({ redtoothId: Number(row.redtoothId), name: String(row.name), points: Number(row.points), position: Number(row.position) });
 	}
 	return [...events.values()];
 }
@@ -333,6 +333,8 @@ export function listNetworkRatings({ query = '', limit = 100, venueId = '' } = {
 	} else {
 		rows = database.prepare('SELECT membership_id, name, rating_json FROM network_ratings').all();
 	}
+	const mikeMarkEvents = venueId ? getNetworkRatingEvents().filter((event) => event.venueId === String(venueId)) : getNetworkRatingEvents();
+	const mikeMarks = calculateMikeMark(mikeMarkEvents);
 	const term = String(query).trim().toLocaleLowerCase();
 	const allStandings = rows.map((row) => {
 		const rating = JSON.parse(String(row.rating_json));
@@ -340,6 +342,7 @@ export function listNetworkRatings({ query = '', limit = 100, venueId = '' } = {
 			redtoothId: Number(row.membership_id),
 			name: String(row.name || rating.name || 'Player'),
 			rating: Number.isFinite(Number(rating.rating)) ? Number(rating.rating) : Math.max(0, Number(rating.mu) - 2 * Number(rating.sigma)),
+			mikeMark: mikeMarks.has(Number(row.membership_id)) ? mikeMarks.get(Number(row.membership_id)) : null,
 			mu: Number(rating.mu) || 0,
 			sigma: Number(rating.sigma) || 0,
 			games: Number(rating.games) || 0,
