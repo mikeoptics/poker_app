@@ -299,6 +299,12 @@ function scheduleNextScan() {
 
 export function ensureNetworkScheduler() {
 	if (schedulerStarted) return;
+	// Rebuild stored global ratings once when the rating algorithm changes;
+	// historical finish records are already persisted and need not be rescanned.
+	if (getNetworkScanState('rating_algorithm_version') !== '3') {
+		recalculateRatings();
+		setNetworkScanState('rating_algorithm_version', '3');
+	}
 	schedulerStarted = true;
 	// Resume an interrupted scan after a server restart; otherwise run at the weekly cadence.
 	if (getNetworkScanState('scan_status') === 'running' || getNetworkScanState('scan_status') === 'error') startNetworkScan(true);
