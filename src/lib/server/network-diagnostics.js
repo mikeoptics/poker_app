@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import './database.js';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const database = new DatabaseSync(path.join(PROJECT_ROOT, '.data', 'poker.sqlite'), { readOnly: true });
@@ -46,8 +47,7 @@ export function getNetworkPlayerHistory(membershipId) {
 	return {
 		player: { redtoothId: Number(player.redtoothId), name: String(player.name) },
 		summary: { finishRecords: finishes.length, graphSeasons: graphs.length,
-			venues: new Set([...graphs, ...finishes].map((item) => item.venueId)).size,
-			firstFinish: finishes.length ? Math.min(...finishes.map((item) => Number(item.updatedAt))) : null },
+			venues: new Set([...graphs, ...finishes].map((item) => item.venueId)).size },
 		seasons: [...seasons.values()].sort((a, b) => b.yearId - a.yearId || b.season - a.season ||
 			a.venueName.localeCompare(b.venueName)).map((item) => ({
 				...item,
