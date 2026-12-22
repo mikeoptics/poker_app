@@ -86,3 +86,37 @@ test('all equal scores share first place', () => {
 	]);
 	assert.deepEqual(ranked.map((player) => player.position), [1, 1, 1]);
 });
+
+
+test('partial results preserve top eight and tie all remaining attendees below them', () => {
+	const players = Array.from({ length: 16 }, (_, index) => ({
+		redtoothId: index + 1,
+		name: `Player ${index + 1}`,
+		points: 100 - index * 5
+	}));
+	const { rankTopEightByPoints } = await import('./trueskill.js');
+	const ranked = rankTopEightByPoints(players);
+	assert.deepEqual(ranked.slice(0, 8).map((player) => player.position), [1, 2, 3, 4, 5, 6, 7, 8]);
+	assert.deepEqual(ranked.slice(8).map((player) => player.position), Array(8).fill(9));
+});
+
+test('ties at eighth remain known top-eight results', async () => {
+	const { rankTopEightByPoints } = await import('./trueskill.js');
+	const ranked = rankTopEightByPoints([
+		{ redtoothId: 1, points: 100 },
+		{ redtoothId: 2, points: 90 },
+		{ redtoothId: 3, points: 80 },
+		{ redtoothId: 4, points: 70 },
+		{ redtoothId: 5, points: 60 },
+		{ redtoothId: 6, points: 50 },
+		{ redtoothId: 7, points: 40 },
+		{ redtoothId: 8, points: 30 },
+		{ redtoothId: 9, points: 30 },
+		{ redtoothId: 10, points: 20 },
+		{ redtoothId: 11, points: 0 }
+	]);
+	assert.equal(ranked.find((player) => player.redtoothId === 8).position, 8);
+	assert.equal(ranked.find((player) => player.redtoothId === 9).position, 8);
+	assert.equal(ranked.find((player) => player.redtoothId === 10).position, 9);
+	assert.equal(ranked.some((player) => player.redtoothId === 11), false);
+});
