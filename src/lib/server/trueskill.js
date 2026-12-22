@@ -1,10 +1,10 @@
 /**
  * Venue-scoped TrueSkill-style ratings for completed STACKS tournaments.
  *
- * Each player's skill is a Gaussian distribution (mu, sigma). We use the
- * standard TrueSkill 1v1 truncated-Gaussian update on adjacent finishing
- * positions, by applying adjacent-rank factors symmetrically to pre-match
- * beliefs, approximating a multi-player ranking factor graph. The conservative public score is mu - 3*sigma.
+ * Each player's skill is a Gaussian distribution (mu, sigma). Every attendee
+ * is compared with every other attendee using a TrueSkill-style truncated-
+ * Gaussian factor. Updates use pre-tournament beliefs and are weighted by
+ * field size and the age of the result. The public score is mu - 3*sigma.
  *
  * Redtooth membership IDs are the stable identity key. Guests and unlinked
  * players are deliberately excluded rather than guessed from display names.
@@ -97,6 +97,14 @@ function applyMatch(ratings, placements, playedAt, recencyWeight = 1) {
 					accumulate(b, -(bVariance / c) * v, -(bVariance ** 2 / (c * c)) * w);
 				}
 			}
+		}
+	}
+	for (const group of groups) {
+		for (const item of group.players) {
+			const change = changes.get(item.rating.redtoothId);
+			if (!change) continue;
+			item.rating.mu += change.mu;
+			item.rating.sigma = Math.max(MIN_SIGMA, Math.sqrt(Math.max(MIN_SIGMA ** 2, item.rating.sigma ** 2 + change.variance)));
 		}
 	}
 	for (const group of groups) {
