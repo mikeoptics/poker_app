@@ -353,6 +353,8 @@ export function listNetworkRatings({ query = '', limit = 100, venueId = '' } = {
 	});
 	const handicappedStandings = applyMikeMarkHandicap(allStandings);
 	handicappedStandings.sort((a, b) => {
+		// Keep established players above provisional ratings, regardless of score.
+		if (a.provisional !== b.provisional) return a.provisional ? 1 : -1;
 		if (a.mikeMark == null && b.mikeMark != null) return 1;
 		if (b.mikeMark == null && a.mikeMark != null) return -1;
 		return (b.mikeMark ?? 0) - (a.mikeMark ?? 0) || a.name.localeCompare(b.name);
