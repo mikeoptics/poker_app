@@ -60,27 +60,33 @@ function applyMatch(ratings, placements, playedAt) {
 	}
 	if (groups.length < 2) return;
 
-	// Adjacent finishing groups are the ranking factors in this multi-player
-	// approximation. Apply each factor once from the pre-match beliefs so tied
-	// players receive symmetric updates and evidence is not double-counted.
+	// Compare every pair of players whose finishing positions differ.
+	// This lets a win over a 20-player field carry more evidence than a win
+	// over a 6-player field. Pairwise factors are correlated in a ranking, so
+	// scale each factor by 1/sqrt(field size - 1) to grow evidence with field
+	// size without allowing large tournaments to dominate linearly.
+	const fieldSize = groups.reduce((total, group) => total + group.players.length, 0);
+	const factorWeight = 1 / Math.sqrt(Math.max(1, fieldSize - 1));
 	const changes = new Map();
 	const accumulate = (rating, muDelta, varianceDelta) => {
 		const current = changes.get(rating.redtoothId) ?? { mu: 0, variance: 0 };
-		current.mu += muDelta;
-		current.variance += varianceDelta;
+		current.mu += muDelta * factorWeight;
+		current.variance += varianceDelta * factorWeight;
 		changes.set(rating.redtoothId, current);
 	};
-	for (let index = 0; index < groups.length - 1; index++) {
-		for (const winner of groups[index].players) {
-			for (const loser of groups[index + 1].players) {
-				const a = winner.rating, b = loser.rating;
-				const c = Math.sqrt(a.sigma ** 2 + b.sigma ** 2 + 2 * BETA ** 2);
-				const t = (a.mu - b.mu) / c;
-				const v = normalPdf(t) / Math.max(1e-12, normalCdf(t));
-				const w = v * (v + t);
-				const aVariance = a.sigma ** 2, bVariance = b.sigma ** 2;
-				accumulate(a, (aVariance / c) * v, -(aVariance ** 2 / (c * c)) * w);
-				accumulate(b, -(bVariance / c) * v, -(bVariance ** 2 / (c * c)) * w);
+	for (let winnerIndex = 0; winnerIndex < groups.length - 1; winnerIndex++) {
+		for (let loserIndex = winnerIndex + 1; loserIndex < groups.length; loserIndex++) {
+			for (const winner of groups[winnerIndex].players) {
+				for (const loser of groups[loserIndex].players) {
+					const a = winner.rating, b = loser.rating;
+					const c = Math.sqrt(a.sigma ** 2 + b.sigma ** 2 + 2 * BETA ** 2);
+					const t = (a.mu - b.mu) / c;
+					const v = normalPdf(t) / Math.max(1e-12, normalCdf(t));
+					const w = v * (v + t);
+					const aVariance = a.sigma ** 2, bVariance = b.sigma ** 2;
+					accumulate(a, (aVariance / c) * v, -(aVariance ** 2 / (c * c)) * w);
+					accumulate(b, -(bVariance / c) * v, -(bVariance ** 2 / (c * c)) * w);
+				}
 			}
 		}
 	}
