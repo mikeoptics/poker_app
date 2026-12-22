@@ -20,6 +20,7 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 // lose influence materially faster than under the previous long-tail model.
 const RESULT_HALF_LIFE_WEEKS = 26;
 const RESULT_DECAY_EXPONENT = 1;
+const RECENT_FORM_WINDOW_WEEKS = 3;
 const CONSERVATIVE_K = 2;
 const MIN_SIGMA = 0.0001;
 
@@ -27,20 +28,12 @@ const MIN_SIGMA = 0.0001;
 // evidence. The multiplier applies to the comparison made by that finishing
 // group, so a win over the field from 1st is more meaningful than a lower
 // finishing group's win over the players beneath it.
-const POSITION_EVIDENCE_WEIGHT = new Map([
-	[1, 4],
-	[2, 3],
-	[3, 2],
-	[4, 1],
-	[5, 0.6],
-	[6, 0.4],
-	[7, 0.25],
-	[8, 0.15]
-]);
 const LOWER_FINISH_EVIDENCE_WEIGHT = 0.05;
 
-function positionEvidenceWeight(position) {
-	return POSITION_EVIDENCE_WEIGHT.get(position) ?? LOWER_FINISH_EVIDENCE_WEIGHT;
+function positionEvidenceWeight(position, fieldSize) {
+	if (position > 8) return LOWER_FINISH_EVIDENCE_WEIGHT;
+	const proportionBeaten = (fieldSize - position) / Math.max(1, fieldSize - 1);
+	return 0.05 + 3.95 * proportionBeaten ** 2;
 }
 
 function normalPdf(value) {
@@ -106,7 +99,7 @@ function applyMatch(ratings, placements, playedAt, recencyWeight = 1) {
 	};
 	for (let winnerIndex = 0; winnerIndex < groups.length - 1; winnerIndex++) {
 		const winnerGroup = groups[winnerIndex];
-		const placementWeight = positionEvidenceWeight(winnerGroup.position);
+		const placementWeight = positionEvidenceWeight(winnerGroup.position, fieldSize);
 		for (let loserIndex = winnerIndex + 1; loserIndex < groups.length; loserIndex++) {
 			for (const winner of winnerGroup.players) {
 				for (const loser of groups[loserIndex].players) {
@@ -223,6 +216,36 @@ export function calculateSkillRatingsFromEvents(events = [], asOf = Date.now()) 
 		const ageWeeks = Math.max(0, (Number(asOf) - playedAt) / WEEK);
 		const recencyWeight = Math.exp(-Math.LN2 * Math.pow(ageWeeks / RESULT_HALF_LIFE_WEEKS, RESULT_DECAY_EXPONENT));
 		applyMatch(ratings, Array.isArray(event.placements) ? event.placements : [], playedAt, recencyWeight);
+	}
+	// Recent form is a separate calendar-time signal. Results expire after
+	// three weeks even if the player does not return; missed weeks are not losses.
+	const recentCutoff = Number(asOf) - RECENT_FORM_WINDOW_WEEKS * WEEK;
+	const recentScores = new Map();
+	for (const event of events) {
+		const fallback = Date.UTC(2000 + Number(event.yearId || 0), Number(event.season || 1) - 1, 1) + Math.max(0, Number(event.weekNumber || 1) - 1) * WEEK;
+		const playedAt = Number(event.completedAt) || fallback;
+		if (playedAt < recentCutoff || playedAt > Number(asOf)) continue;
+		const placements = (Array.isArray(event.placements) ? event.placements : []).filter((item) =>
+			Number.isSafeInteger(Number(item.redtoothId)) && Number(item.redtoothId) > 0 &&
+			Number.isInteger(Number(item.position)) && Number(item.position) > 0);
+		const fieldSize = new Set(placements.map((item) => Number(item.redtoothId))).size;
+		if (fieldSize < 2) continue;
+		const seen = new Set();
+		for (const item of placements) {
+			const id = Number(item.redtoothId);
+			if (seen.has(id)) continue;
+			seen.add(id);
+			const score = positionEvidenceWeight(Number(item.position), fieldSize);
+			const entry = recentScores.get(id) ?? { total: 0, count: 0 };
+			entry.total += score;
+			entry.count += 1;
+			recentScores.set(id, entry);
+		}
+	}
+	for (const [id, rating] of Object.entries(ratings)) {
+		const recent = recentScores.get(Number(id));
+		rating.recentForm = recent ? recent.total / recent.count : null;
+		rating.recentFormEvents = recent?.count ?? 0;
 	}
 	return {
 		ratings,
