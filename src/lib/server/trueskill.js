@@ -77,8 +77,11 @@ function applyMatch(ratings, placements, playedAt, recencyWeight = 1) {
 	const changes = new Map();
 	const accumulate = (rating, muDelta, varianceDelta) => {
 		const current = changes.get(rating.redtoothId) ?? { mu: 0, variance: 0 };
+		// Mean evidence scales with sqrt(field size); variance information uses
+		// the squared factor weight to avoid treating correlated opponents as
+		// independent certainty and collapsing sigma in large fields.
 		current.mu += muDelta * factorWeight * recencyWeight;
-		current.variance += varianceDelta * factorWeight * recencyWeight;
+		current.variance += varianceDelta * factorWeight ** 2 * recencyWeight;
 		changes.set(rating.redtoothId, current);
 	};
 	for (let winnerIndex = 0; winnerIndex < groups.length - 1; winnerIndex++) {
