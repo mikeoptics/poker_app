@@ -70,7 +70,9 @@
 		historyError = '';
 		playerHistory = null;
 		try {
-			const response = await fetch('/api/admin/player-history?id=' + encodeURIComponent(player.redtoothId), {
+			const params = new URLSearchParams({ id: String(player.redtoothId) });
+			if (leaderboardVenueId) params.set('venueId', leaderboardVenueId);
+			const response = await fetch('/api/admin/player-history?' + params, {
 				headers: { accept: 'application/json' },
 				cache: 'no-store'
 			});
@@ -144,33 +146,20 @@
 
 	<section class="leaderboard-panel">
 		<div class="table-heading">
-			<div><p class="eyebrow">STACKS GLOBAL RANKING</p><h2>Global MMark rankings</h2><p class="muted">{leaderboard.total.toLocaleString('en-GB')} players · ordered by recent three-week performance{leaderboardVenueId ? ' · venue-specific' : ' · global'}</p></div>
+			<div><p class="eyebrow">STACKS GLOBAL RANKING</p><h2>Global MMark rankings</h2><p class="muted">{leaderboard.total.toLocaleString('en-GB')} players · ordered by 52-week decayed average{leaderboardVenueId ? ' · venue-specific' : ' · global'}</p></div>
 			<div class="leaderboard-filters"><select bind:value={leaderboardVenueId} onchange={() => void loadLeaderboard()} aria-label="Filter rankings by venue"><option value="">All venues · Global ranking</option>{#each leaderboard.venues ?? [] as venue (venue.venueId)}<option value={venue.venueId}>{venue.venueName} ({venue.venueId})</option>{/each}</select><input bind:value={leaderboardSearch} oninput={() => void loadLeaderboard()} placeholder="Search player or Redtooth ID" aria-label="Search rankings" /></div>
 		</div>
 		{#if historyLoading}<p class="network-progress">Loading imported history…</p>{/if}
 		{#if historyError}<p class="error">{historyError}</p>{/if}
 		{#if playerHistory}
 			<div class="history-panel">
-				<div class="history-heading"><div><p class="eyebrow">PLAYER DATA DIAGNOSTIC</p><h3>{playerHistory.player.name} · {playerHistory.player.redtoothId}</h3></div><button type="button" class="quiet" onclick={() => { playerHistory = null; historyError = ''; }}>Close</button></div>
-				<div class="network-stats history-stats"><span><strong>{playerHistory.summary.finishRecords}</strong> imported finishes</span><span><strong>{playerHistory.summary.graphSeasons}</strong> graph snapshots</span><span><strong>{playerHistory.summary.venues}</strong> venues</span><span><strong>{playerHistory.seasons.length}</strong> venue-seasons</span></div>
-				{#if !playerHistory.seasons.length}<p class="empty">No graph snapshots or finishing records exist for this player.</p>{:else}
-					{#each playerHistory.seasons as season}
-						<div class="history-season">
-							<div class="history-season-heading"><strong>{season.venueName} ({season.venueId}) · {season.yearId}/{season.season}</strong><span>{season.pointWeeks.length} scored weeks · last saved {season.lastUpdatedAt ? new Date(season.lastUpdatedAt).toLocaleDateString('en-GB') : '—'}</span></div>
-							{#if !season.pointWeeks.length}<p class="muted">No positive weekly points in this graph.</p>{:else}
-								{#each season.pointWeeks as week}
-									<div class="allocation-week">
-										<div class="allocation-summary"><strong>Week {week.weekNumber}</strong><span>{week.points} points · {week.position ? '#' + week.position : 'position unknown'} · {week.fieldSize} players</span><span>{week.importedPosition ? 'Imported finish #' + week.importedPosition : 'Not in imported finishes'}</span></div>
-										<div class="table-wrap history-table-wrap"><table class="history-table allocation-table"><thead><tr><th>Rank</th><th>Player</th><th>Redtooth points</th><th>STACKS finish</th></tr></thead><tbody>
-											{#each week.allocation as entry}
-												<tr class:highlight-player={entry.redtoothId === playerHistory.player.redtoothId}><td class="number">#{entry.position}</td><td>{entry.name}</td><td class="number">{entry.points}</td><td class="number">{entry.position <= 8 ? '#' + entry.position : 'Outside top 8'}</td></tr>
-											{/each}
-										</tbody></table></div>
-									</div>
-								{/each}
-							{/if}
-						</div>
-					{/each}
+				<div class="history-heading"><div><p class="eyebrow">MMARK BREAKDOWN · LAST 52 WEEKS</p><h3>{playerHistory.player.name} · {playerHistory.player.redtoothId}</h3></div><button type="button" class="quiet" onclick={() => { playerHistory = null; historyError = ''; }}>Close</button></div>
+				{#if !playerHistory.mmarkHistory?.length}<p class="empty">No played weeks with points recorded in the last 52 weeks.</p>{:else}
+					<div class="table-wrap history-table-wrap"><table class="history-table mmark-history-table"><thead><tr><th>Date</th><th>Venue</th><th>Season / week</th><th>Points scored</th><th>Weeks old</th><th>Decayed score</th></tr></thead><tbody>
+						{#each playerHistory.mmarkHistory as week}
+							<tr><td class="number">{new Date(week.completedAt).toLocaleDateString('en-GB')}</td><td>{leaderboardVenueId ? (leaderboard.venues?.find((venue) => String(venue.venueId) === String(week.venueId))?.venueName ?? week.venueId) : week.venueId}</td><td class="number">{week.yearId}/{week.season} · W{week.weekNumber}</td><td class="number">{week.points}</td><td class="number">{week.ageWeeks}</td><td class="number rating-score">{week.decayedScore.toFixed(2)}</td></tr>
+						{/each}
+					</tbody><tfoot><tr><th colspan="3">Total / average</th><th class="number">{playerHistory.mmarkHistory.reduce((sum, week) => sum + week.points, 0).toFixed(2)}</th><th></th><th class="number">{(playerHistory.mmarkHistory.reduce((sum, week) => sum + week.decayedScore, 0) / playerHistory.mmarkHistory.length).toFixed(2)}</th></tr></tfoot></table></div>
 				{/if}
 			</div>
 		{/if}
