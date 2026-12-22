@@ -151,7 +151,9 @@ export function getSkillStandings(state, asOf = Date.now()) {
 				sigma,
 				rating: Math.max(0, mu - CONSERVATIVE_K * sigma),
 				games: Number(rating.games) || 0,
-				provisional: Number(rating.games) < 5
+				provisional: Number(rating.games) < 5,
+				recentForm: rating.recentForm != null && Number.isFinite(Number(rating.recentForm)) ? Number(rating.recentForm) : null,
+				recentFormEvents: Number(rating.recentFormEvents) || 0
 			};
 		})
 		.sort((a, b) => b.rating - a.rating || b.mu - a.mu || a.name.localeCompare(b.name))
