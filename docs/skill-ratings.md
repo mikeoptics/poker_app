@@ -37,3 +37,16 @@ Global ratings are recalculated after a network scan and read from the database 
 ## Rating model
 
 Both ratings use Gaussian skill estimates (mean and uncertainty), with a conservative public score of `mu - 3*sigma`. The multi-player update is an approximation using adjacent finishing groups, not Microsoft's full factor-graph/expectation-propagation implementation. Ratings are recalculated from Redtooth history when a player profile is requested.
+
+
+## Field-size-adjusted finishing weight
+
+For known top-eight finishes, the position evidence multiplier is:
+
+`0.05 + 3.95 × ((N - position) / (N - 1))²`
+
+where `N` is the number of attendees. This replaces the old fixed position multipliers. Attendees outside the known top eight retain the conservative 0.05 evidence weight because their exact positions are unavailable.
+
+## Recent form
+
+Recent form is the average field-size-adjusted finishing score from events in the previous three calendar weeks. It is not the last three events attended: a result ages out of this signal after three weeks even if the player has not returned. Non-attendance is not recorded as a poor result. Recent form is exposed as a separate signal and is not added to established skill a second time. Older finishes remain in the established rating with the 26-week evidence half-life.
