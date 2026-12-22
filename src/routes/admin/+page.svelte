@@ -144,7 +144,7 @@
 
 	<section class="leaderboard-panel">
 		<div class="table-heading">
-			<div><p class="eyebrow">STACKS GLOBAL SKILL</p><h2>Global TrueSkill rankings</h2><p class="muted">{leaderboard.total.toLocaleString('en-GB')} rated players · conservative score (μ − 3σ){leaderboardVenueId ? ' · venue-specific rating' : ' · global rating'}</p></div>
+			<div><p class="eyebrow">STACKS GLOBAL SKILL</p><h2>Global TrueSkill rankings</h2><p class="muted">{leaderboard.total.toLocaleString('en-GB')} rated players · conservative score (μ − 2σ){leaderboardVenueId ? ' · venue-specific rating' : ' · global rating'}</p></div>
 			<div class="leaderboard-filters"><select bind:value={leaderboardVenueId} onchange={() => void loadLeaderboard()} aria-label="Filter rankings by venue"><option value="">All venues · Global ranking</option>{#each leaderboard.venues ?? [] as venue (venue.venueId)}<option value={venue.venueId}>{venue.venueName} ({venue.venueId})</option>{/each}</select><input bind:value={leaderboardSearch} oninput={() => void loadLeaderboard()} placeholder="Search player or Redtooth ID" aria-label="Search rankings" /></div>
 		</div>
 		{#if historyLoading}<p class="network-progress">Loading imported history…</p>{/if}
@@ -178,9 +178,9 @@
 		{:else if leaderboardLoading}<p class="muted">Loading global rankings…</p>
 		{:else if !leaderboard.standings.length}<div class="empty">No global ratings found. Run the network scan to calculate ratings from recorded tournament finishes.</div>
 		{:else}
-			<div class="table-wrap"><table class="rankings-table"><thead><tr><th>Rank</th><th>Player</th><th>TrueSkill</th><th>Games</th><th>Status</th><th>Redtooth ID</th><th>History</th></tr></thead><tbody>
+			<div class="table-wrap"><table class="rankings-table"><thead><tr><th>Rank</th><th>Player</th><th>TrueSkill</th><th>Games</th><th>Recent form · 3 weeks</th><th>Status</th><th>Redtooth ID</th><th>History</th></tr></thead><tbody>
 				{#each leaderboard.standings as player (player.redtoothId)}
-					<tr><td class="number">{player.position ?? '—'}</td><td>{player.name}</td><td class="number rating-score">{player.rating.toFixed(2)}</td><td class="number">{player.games.toLocaleString('en-GB')}</td><td><span class="status" class:current={!player.provisional} class:behind={player.provisional}>{player.provisional ? 'Provisional' : 'Established'}</span></td><td class="number">{player.redtoothId}</td><td><button type="button" class="history-button" onclick={() => loadPlayerHistory(player)} disabled={historyLoading}>Inspect</button></td></tr>
+					<tr><td class="number">{player.position ?? '—'}</td><td>{player.name}</td><td class="number rating-score">{player.rating.toFixed(2)}</td><td class="number">{player.games.toLocaleString('en-GB')}</td><td class="number">{player.recentForm == null ? '—' : player.recentForm.toFixed(2) + ' (' + player.recentFormEvents + ')'}</td><td><span class="status" class:current={!player.provisional} class:behind={player.provisional}>{player.provisional ? 'Provisional' : 'Established'}</span></td><td class="number">{player.redtoothId}</td><td><button type="button" class="history-button" onclick={() => loadPlayerHistory(player)} disabled={historyLoading}>Inspect</button></td></tr>
 				{/each}
 			</tbody></table></div>
 			{#if leaderboard.total > leaderboard.standings.length}<p class="network-progress">Showing the top {leaderboard.standings.length.toLocaleString('en-GB')} of {leaderboard.total.toLocaleString('en-GB')} matching players.</p>{/if}
