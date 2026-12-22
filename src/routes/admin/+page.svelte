@@ -4,6 +4,10 @@
 	let scan = $state({ status: 'idle', venues: [], venueCount: 0, playerCount: 0, checked: 0, nextId: 1, currentWeek: 1, scanning: false, active: false, lastError: '', lastSuccessAt: null });
 	/** @type {any} */
 	let network = $state({ status: 'idle', venueCount: 0, playerCount: 0, lastSuccessAt: null, run: null, active: false });
+	let leaderboard = $state({ total: 0, standings: [] });
+	let leaderboardSearch = $state('');
+	let leaderboardLoading = $state(true);
+	let leaderboardError = $state('');
 	let loading = $state(true);
 	let error = $state('');
 	let refreshing = $state(false);
@@ -39,6 +43,23 @@
 		}
 	}
 
+	async function loadLeaderboard() {
+		leaderboardLoading = true;
+		try {
+			const params = new URLSearchParams({ limit: '200' });
+			if (leaderboardSearch.trim()) params.set('q', leaderboardSearch.trim());
+			const response = await fetch('/api/admin/global-rankings?' + params);
+			const data = await response.json();
+			if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to load global rankings.');
+			leaderboard = data;
+			leaderboardError = '';
+		} catch (e) {
+			leaderboardError = e instanceof Error ? e.message : 'Unable to load global rankings.';
+		} finally {
+			leaderboardLoading = false;
+		}
+	}
+
 	async function logout() {
 		await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ logout: true }) });
 		location.href = '/admin/login';
@@ -55,7 +76,8 @@
 	onMount(() => {
 		void loadScan();
 		void loadNetwork();
-		networkTimer = setInterval(() => void loadNetwork(), 5000);
+		void loadLeaderboard();
+		networkTimer = setInterval(() => { void loadNetwork(); void loadLeaderboard(); }, 30000);
 		pollTimer = setInterval(() => {
 			if (scan.active || scan.status === 'running' || scan.status === 'idle') void loadScan();
 		}, 2000);
@@ -93,6 +115,23 @@
 		<p class="network-progress">Last successful update: {network.lastSuccessAt ? new Date(network.lastSuccessAt).toLocaleString('en-GB') : 'Not yet completed'}{network.lastSeason ? ' · Season ' + network.lastSeason : ''}</p>
 	</section>
 
+	<section class="leaderboard-panel">
+		<div class="table-heading">
+			<div><p class="eyebrow">STACKS GLOBAL SKILL</p><h2>Global TrueSkill rankings</h2><p class="muted">{leaderboard.total.toLocaleString('en-GB')} rated players · conservative score (μ − 3σ)</p></div>
+			<input bind:value={leaderboardSearch} oninput={() => void loadLeaderboard()} placeholder="Search player or Redtooth ID" aria-label="Search global rankings" />
+		</div>
+		{#if leaderboardError}<p class="error">{leaderboardError}</p>
+		{:else if leaderboardLoading}<p class="muted">Loading global rankings…</p>
+		{:else if !leaderboard.standings.length}<div class="empty">No global ratings found. Run the network scan to calculate ratings from recorded tournament finishes.</div>
+		{:else}
+			<div class="table-wrap"><table class="rankings-table"><thead><tr><th>Rank</th><th>Player</th><th>TrueSkill</th><th>Games</th><th>Status</th><th>Redtooth ID</th></tr></thead><tbody>
+				{#each leaderboard.standings as player (player.redtoothId)}
+					<tr><td class="number">{player.position}</td><td>{player.name}</td><td class="number rating-score">{player.rating.toFixed(2)}</td><td class="number">{player.games.toLocaleString('en-GB')}</td><td><span class="status" class:current={!player.provisional} class:behind={player.provisional}>{player.provisional ? 'Provisional' : 'Established'}</span></td><td class="number">{player.redtoothId}</td></tr>
+				{/each}
+			</tbody></table></div>
+			{#if leaderboard.total > leaderboard.standings.length}<p class="network-progress">Showing the top {leaderboard.standings.length.toLocaleString('en-GB')} of {leaderboard.total.toLocaleString('en-GB')} matching players.</p>{/if}
+		{/if}
+	</section>
 	{#if scan.lastError}<p class="warning">{scan.lastError}</p>{/if}
 
 	<section class="stats">
@@ -125,7 +164,7 @@
 	h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.05em;margin:8px 0}.muted,footer{color:#AAA5A0}.muted{margin:0}
 	.actions{flex-wrap:wrap}button{border:1px solid #444247;border-radius:8px;padding:10px 14px;background:#303034;color:#F1EEE9;cursor:pointer}button:disabled{opacity:.5;cursor:wait}.quiet{background:transparent;border-color:transparent;color:#AAA5A0}
 
-	.network-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}
+	.leaderboard-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}.leaderboard-panel .table-heading{margin:0 0 16px}.leaderboard-panel h2{font-size:1.2rem;margin:5px 0}.leaderboard-panel input{width:min(340px,100%)}.rankings-table{min-width:760px}.rating-score{font-weight:750;color:#F1EEE9}\n\t.network-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}
 	.network-panel h2{font-size:1.2rem;margin:5px 0}.network-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;flex-wrap:wrap}
 	.network-stats{display:flex;gap:24px;flex-wrap:wrap}.network-stats span{color:#AAA5A0;font-size:.8rem}.network-stats strong{display:block;color:#F1EEE9;font-size:1.25rem;font-variant-numeric:tabular-nums}
 	.network-progress{margin:12px 0 0;color:#AAA5A0;font-size:.8rem}
