@@ -310,3 +310,19 @@ test('MikeMark substitutes the venue weekly average for an absent player', () =>
 	assert.ok(Math.abs(marks.get(1) - ((30 + 15 * 0.92 + 20 * 0.92 ** 2) / 3)) < 1e-9);
 	assert.ok(Math.abs(marks.get(2) - ((10 + 20 * 0.92 + 10 * 0.92 ** 2) / 3)) < 1e-9);
 });
+
+
+test('provisional MMarks are progressively handicapped towards the leaderboard median', () => {
+	const standings = [
+		{ redtoothId: 1, mikeMark: 100, games: 1 },
+		{ redtoothId: 2, mikeMark: 40, games: 5 },
+		{ redtoothId: 3, mikeMark: 20, games: 0 },
+		{ redtoothId: 4, mikeMark: 60, games: 3 }
+	];
+	const result = applyMikeMarkHandicap(standings);
+	// Median of [20, 40, 60, 100] is 50.
+	assert.equal(result[0].mikeMark, 60);
+	assert.equal(result[1].mikeMark, 40);
+	assert.equal(result[2].mikeMark, 50);
+	assert.equal(result[3].mikeMark, 56);
+});
