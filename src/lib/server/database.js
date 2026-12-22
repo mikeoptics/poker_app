@@ -289,8 +289,18 @@ export function getNetworkRatingEvents() {
 	const events = new Map();
 	for (const row of rows) {
 		const key = `${row.venueId}-${row.yearId}-${row.season}-${row.weekNumber}`;
-		if (!events.has(key)) events.set(key, { eventId: key, venueId: String(row.venueId), yearId: Number(row.yearId),
-			season: Number(row.season), weekNumber: Number(row.weekNumber), placements: [] });
+		if (!events.has(key)) {
+			// Redtooth seasons are 13 weeks (91 days). Season 20/4 began
+			// on 19 October 2026; derive historical dates from that anchor so
+			// every rating rebuild replays exactly the same timeline.
+			const DAY = 86400000;
+			const anchor = Date.UTC(2026, 9, 19);
+			const cycle = (Number(row.yearId) - 20) * 4 + (Number(row.season) - 1);
+			const seasonStart = anchor + (cycle - 3) * 91 * DAY;
+			const completedAt = seasonStart + (Number(row.weekNumber) - 1) * 7 * DAY + 3 * DAY;
+			events.set(key, { eventId: key, venueId: String(row.venueId), yearId: Number(row.yearId),
+				season: Number(row.season), weekNumber: Number(row.weekNumber), completedAt, placements: [] });
+		}
 		events.get(key).placements.push({ redtoothId: Number(row.redtoothId), name: String(row.name), position: Number(row.position) });
 	}
 	return [...events.values()];
