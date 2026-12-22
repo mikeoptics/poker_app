@@ -72,10 +72,9 @@
 			<article class="stat-card"><span>WEEKS SCORED</span><strong>{profile.weeksPlayed}</strong></article>
 			<article class="stat-card"><span>TOTAL POINTS</span><strong>{profile.totalPoints}</strong></article>
 			<article class="stat-card"><span>BEST WEEK</span><strong>{profile.bestWeekPoints}</strong></article>
-			<article class="stat-card"><span>BEST WEEK NUMBER</span><strong>{profile.bestWeekNumber ? `#${profile.bestWeekNumber}` : '—'}</strong></article>
+			
 			<article class="stat-card"><span>LEAGUE POSITION</span><strong>{profile.leaguePosition ? `#${profile.leaguePosition}` : '—'}</strong></article>
-			<article class="stat-card skill-card"><span>STACKS SKILL RATING</span><strong>{profile.skillRating ? Math.round(profile.skillRating.rating) : '—'}</strong><small>{profile.skillRating ? `${profile.skillRating.games} tournaments${profile.skillRating.provisional ? ' · provisional' : ''}` : (profile.skillImportStatus ?? 'Not enough full-field data')}</small></article>
-			<article class="stat-card global-skill-card"><span>STACKS GLOBAL RATING</span><strong>{profile.globalSkillRating ? Math.round(profile.globalSkillRating.rating) : '—'}</strong><small>{profile.globalSkillRating ? `#${profile.globalSkillRating.position} · ${profile.globalSkillRating.games} tournaments · ${profile.globalSkillRating.venueCount} venues${profile.globalSkillRating.provisional ? ' · provisional' : ''}` : 'Not enough cross-venue data yet'}</small></article>
+			<article class="stat-card"><span>MMARK</span><strong>{profile.mikeMark != null ? profile.mikeMark.toFixed(1) : '—'}</strong><small>52-week decayed average</small></article>
 		</section>
 
 		<section class="results-card">
