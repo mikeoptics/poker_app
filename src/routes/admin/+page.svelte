@@ -101,7 +101,7 @@
 		void loadScan();
 		void loadNetwork();
 		void loadLeaderboard();
-		networkTimer = setInterval(() => { void loadNetwork(); void loadLeaderboard(); }, 30000);
+		networkTimer = setInterval(() => { void loadNetwork(); }, 30000);
 		pollTimer = setInterval(() => {
 			// Poll only while a scan is actually running. The old idle check
 			// caused the directory endpoint to be requested every two seconds
