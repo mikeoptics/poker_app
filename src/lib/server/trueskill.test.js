@@ -224,3 +224,47 @@ test('multi-season podium results decay substantially across seasons', () => {
 	assert.ok(yearOld.mu - 25 > 0, 'a one-year-old win should still contribute');
 	assert.ok(Math.abs((yearOld.mu - 25) / (recent.mu - 25) - 0.25) < 0.01);
 });
+
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+test('position weighting scales with field size', () => {
+	const now = Date.now();
+	const makeEvent = (fieldSize) => ({
+		completedAt: now,
+		placements: Array.from({ length: fieldSize }, (_, index) => ({
+			redtoothId: index + 1,
+			name: `Player ${index + 1}`,
+			position: index === 0 ? 4 : index + 1 <= 8 ? index + 1 : 9
+		}))
+	});
+	const small = calculateSkillRatingsFromEvents([makeEvent(8)], now).ratings['1'];
+	const large = calculateSkillRatingsFromEvents([makeEvent(20)], now).ratings['1'];
+	assert.ok(large.mu > small.mu, '4th in a 20-player field should carry more evidence than 4th in an 8-player field');
+});
+
+test('recent form expires by calendar age rather than last attended event', () => {
+	const now = Date.UTC(2026, 11, 22);
+	const placements = [
+		{ redtoothId: 1, name: 'A', position: 1 },
+		{ redtoothId: 2, name: 'B', position: 2 }
+	];
+	const { ratings } = calculateSkillRatingsFromEvents([
+		{ completedAt: now - 8 * WEEK, placements },
+		{ completedAt: now - 2 * WEEK, placements: placements.map((item) => ({ ...item, position: item.position === 1 ? 2 : 1 })) }
+	], now);
+	assert.equal(ratings['1'].recentFormEvents, 1);
+	assert.ok(ratings['1'].recentForm < 4);
+});
+
+test('an old win remains established evidence but is absent from recent form', () => {
+	const now = Date.UTC(2026, 11, 22);
+	const placements = [
+		{ redtoothId: 1, name: 'A', position: 1 },
+		{ redtoothId: 2, name: 'B', position: 2 }
+	];
+	const { ratings } = calculateSkillRatingsFromEvents([{ completedAt: now - 8 * WEEK, placements }], now);
+	assert.equal(ratings['1'].recentForm, null);
+	assert.equal(ratings['1'].recentFormEvents, 0);
+	assert.ok(ratings['1'].mu > 25, 'the old win remains part of established skill');
+});
