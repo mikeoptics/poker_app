@@ -272,6 +272,24 @@ export function calculateMikeMark(events = [], asOf = Date.now()) {
 	}));
 }
 
+/**
+ * Pull provisional MMarks towards the leaderboard median until five games
+ * have been recorded, reducing extreme scores from very small samples.
+ */
+export function applyMikeMarkHandicap(standings = [], minimumGames = 5) {
+	const scores = standings.map((player) => Number(player.mikeMark)).filter(Number.isFinite).sort((a, b) => a - b);
+	if (!scores.length) return standings;
+	const middle = Math.floor(scores.length / 2);
+	const baseline = scores.length % 2 ? scores[middle] : (scores[middle - 1] + scores[middle]) / 2;
+	return standings.map((player) => {
+		if (player.mikeMark == null || !Number.isFinite(Number(player.mikeMark))) return player;
+		const games = Math.max(0, Number(player.games) || 0);
+		if (games >= minimumGames) return player;
+		const confidence = games / minimumGames;
+		return { ...player, mikeMark: baseline + (Number(player.mikeMark) - baseline) * confidence };
+	});
+}
+
 export function calculateSkillRatingsFromEvents(events = [], asOf = Date.now()) {
 	const allEvents = Array.isArray(events) ? events : [];
 	const ratings = calculateBaseRatings(allEvents, asOf);
