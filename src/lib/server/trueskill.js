@@ -23,6 +23,26 @@ const RESULT_DECAY_EXPONENT = 0.7;
 const CONSERVATIVE_K = 3;
 const MIN_SIGMA = 0.0001;
 
+// Podium finishes are paid positions and should carry disproportionate
+// evidence. The multiplier applies to the comparison made by that finishing
+// group, so a win over the field from 1st is more meaningful than a lower
+// finishing group's win over the players beneath it.
+const POSITION_EVIDENCE_WEIGHT = new Map([
+	[1, 1.8],
+	[2, 1.5],
+	[3, 1.25],
+	[4, 1],
+	[5, 0.85],
+	[6, 0.7],
+	[7, 0.6],
+	[8, 0.5]
+]);
+const LOWER_FINISH_EVIDENCE_WEIGHT = 0.35;
+
+function positionEvidenceWeight(position) {
+	return POSITION_EVIDENCE_WEIGHT.get(position) ?? LOWER_FINISH_EVIDENCE_WEIGHT;
+}
+
 function normalPdf(value) {
 	return Math.exp(-0.5 * value * value) / Math.sqrt(2 * Math.PI);
 }
@@ -85,8 +105,10 @@ function applyMatch(ratings, placements, playedAt, recencyWeight = 1) {
 		changes.set(rating.redtoothId, current);
 	};
 	for (let winnerIndex = 0; winnerIndex < groups.length - 1; winnerIndex++) {
+		const winnerGroup = groups[winnerIndex];
+		const placementWeight = positionEvidenceWeight(winnerGroup.position);
 		for (let loserIndex = winnerIndex + 1; loserIndex < groups.length; loserIndex++) {
-			for (const winner of groups[winnerIndex].players) {
+			for (const winner of winnerGroup.players) {
 				for (const loser of groups[loserIndex].players) {
 					const a = winner.rating, b = loser.rating;
 					const c = Math.sqrt(a.sigma ** 2 + b.sigma ** 2 + 2 * BETA ** 2);
@@ -96,8 +118,8 @@ function applyMatch(ratings, placements, playedAt, recencyWeight = 1) {
 					const v = normalPdf(t) / Math.max(1e-12, normalCdf(t));
 					const w = v * (v + t);
 					const aVariance = a.sigma ** 2, bVariance = b.sigma ** 2;
-					accumulate(a, (aVariance / c) * v, -(aVariance ** 2 / (c * c)) * w);
-					accumulate(b, -(bVariance / c) * v, -(bVariance ** 2 / (c * c)) * w);
+					accumulate(a, (aVariance / c) * v * placementWeight, -(aVariance ** 2 / (c * c)) * w * placementWeight);
+					accumulate(b, -(bVariance / c) * v * placementWeight, -(bVariance ** 2 / (c * c)) * w * placementWeight);
 				}
 			}
 		}
