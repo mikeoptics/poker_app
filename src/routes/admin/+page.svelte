@@ -6,6 +6,7 @@
 	let network = $state({ status: 'idle', venueCount: 0, playerCount: 0, lastSuccessAt: null, run: null, active: false });
 	let leaderboard = $state({ total: 0, standings: [] });
 	let leaderboardSearch = $state('');
+	let leaderboardVenueId = $state('');
 	let leaderboardLoading = $state(true);
 	let leaderboardError = $state('');
 	let loading = $state(true);
@@ -48,6 +49,7 @@
 		try {
 			const params = new URLSearchParams({ limit: '200' });
 			if (leaderboardSearch.trim()) params.set('q', leaderboardSearch.trim());
+			if (leaderboardVenueId) params.set('venueId', leaderboardVenueId);
 			const response = await fetch('/api/admin/global-rankings?' + params);
 			const data = await response.json();
 			if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to load global rankings.');
@@ -117,8 +119,8 @@
 
 	<section class="leaderboard-panel">
 		<div class="table-heading">
-			<div><p class="eyebrow">STACKS GLOBAL SKILL</p><h2>Global TrueSkill rankings</h2><p class="muted">{leaderboard.total.toLocaleString('en-GB')} rated players · conservative score (μ − 3σ)</p></div>
-			<input bind:value={leaderboardSearch} oninput={() => void loadLeaderboard()} placeholder="Search player or Redtooth ID" aria-label="Search global rankings" />
+			<div><p class="eyebrow">STACKS GLOBAL SKILL</p><h2>Global TrueSkill rankings</h2><p class="muted">{leaderboard.total.toLocaleString('en-GB')} rated players · conservative score (μ − 3σ){leaderboardVenueId ? ' · venue-specific rating' : ' · global rating'}</p></div>
+			<div class="leaderboard-filters"><select bind:value={leaderboardVenueId} onchange={() => void loadLeaderboard()} aria-label="Filter rankings by venue"><option value="">All venues · Global ranking</option>{#each leaderboard.venues ?? [] as venue (venue.venueId)}<option value={venue.venueId}>{venue.venueName} ({venue.venueId})</option>{/each}</select><input bind:value={leaderboardSearch} oninput={() => void loadLeaderboard()} placeholder="Search player or Redtooth ID" aria-label="Search rankings" /></div>
 		</div>
 		{#if leaderboardError}<p class="error">{leaderboardError}</p>
 		{:else if leaderboardLoading}<p class="muted">Loading global rankings…</p>
@@ -164,7 +166,7 @@
 	h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.05em;margin:8px 0}.muted,footer{color:#AAA5A0}.muted{margin:0}
 	.actions{flex-wrap:wrap}button{border:1px solid #444247;border-radius:8px;padding:10px 14px;background:#303034;color:#F1EEE9;cursor:pointer}button:disabled{opacity:.5;cursor:wait}.quiet{background:transparent;border-color:transparent;color:#AAA5A0}
 
-	.leaderboard-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}.leaderboard-panel .table-heading{margin:0 0 16px}.leaderboard-panel h2{font-size:1.2rem;margin:5px 0}.leaderboard-panel input{width:min(340px,100%)}.rankings-table{min-width:760px}.rating-score{font-weight:750;color:#F1EEE9}\n\t.network-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}
+	.leaderboard-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}.leaderboard-panel .table-heading{margin:0 0 16px}.leaderboard-panel h2{font-size:1.2rem;margin:5px 0}.leaderboard-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.leaderboard-filters input{width:min(300px,100%)}.leaderboard-filters select{width:min(360px,100%);padding:11px 13px;border:1px solid #444247;border-radius:8px;background:#222225;color:#fff;font:inherit}.rankings-table{min-width:760px}.rating-score{font-weight:750;color:#F1EEE9}\n\t.network-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}
 	.network-panel h2{font-size:1.2rem;margin:5px 0}.network-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;flex-wrap:wrap}
 	.network-stats{display:flex;gap:24px;flex-wrap:wrap}.network-stats span{color:#AAA5A0;font-size:.8rem}.network-stats strong{display:block;color:#F1EEE9;font-size:1.25rem;font-variant-numeric:tabular-nums}
 	.network-progress{margin:12px 0 0;color:#AAA5A0;font-size:.8rem}
