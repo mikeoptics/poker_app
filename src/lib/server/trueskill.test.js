@@ -99,7 +99,7 @@ test('partial results preserve top eight and tie all remaining attendees below t
 	assert.deepEqual(ranked.slice(8).map((player) => player.position), Array(8).fill(9));
 });
 
-test('ties at eighth remain known top-eight results', async () => {
+test('ties at eighth remain known top-eight results', () => {
 	const ranked = rankTopEightByPoints([
 		{ redtoothId: 1, points: 100 },
 		{ redtoothId: 2, points: 90 },
