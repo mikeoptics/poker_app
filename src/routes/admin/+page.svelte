@@ -128,7 +128,7 @@
 		{:else}
 			<div class="table-wrap"><table class="rankings-table"><thead><tr><th>Rank</th><th>Player</th><th>TrueSkill</th><th>Games</th><th>Status</th><th>Redtooth ID</th></tr></thead><tbody>
 				{#each leaderboard.standings as player (player.redtoothId)}
-					<tr><td class="number">{player.position}</td><td>{player.name}</td><td class="number rating-score">{player.rating.toFixed(2)}</td><td class="number">{player.games.toLocaleString('en-GB')}</td><td><span class="status" class:current={!player.provisional} class:behind={player.provisional}>{player.provisional ? 'Provisional' : 'Established'}</span></td><td class="number">{player.redtoothId}</td></tr>
+					<tr><td class="number">{player.position ?? '—'}</td><td>{player.name}</td><td class="number rating-score">{player.rating.toFixed(2)}</td><td class="number">{player.games.toLocaleString('en-GB')}</td><td><span class="status" class:current={!player.provisional} class:behind={player.provisional}>{player.provisional ? 'Provisional' : 'Established'}</span></td><td class="number">{player.redtoothId}</td></tr>
 				{/each}
 			</tbody></table></div>
 			{#if leaderboard.total > leaderboard.standings.length}<p class="network-progress">Showing the top {leaderboard.standings.length.toLocaleString('en-GB')} of {leaderboard.total.toLocaleString('en-GB')} matching players.</p>{/if}
