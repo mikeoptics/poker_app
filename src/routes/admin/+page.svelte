@@ -9,6 +9,9 @@
 	let leaderboardVenueId = $state('');
 	let leaderboardLoading = $state(true);
 	let leaderboardError = $state('');
+	let playerHistory = $state(null);
+	let historyLoading = $state(false);
+	let historyError = $state('');
 	let loading = $state(true);
 	let error = $state('');
 	let refreshing = $state(false);
@@ -60,6 +63,17 @@
 		} finally {
 			leaderboardLoading = false;
 		}
+	}
+
+	async function loadPlayerHistory(player) {
+		historyLoading = true; historyError = ''; playerHistory = null;
+		try {
+			const response = await fetch('/api/admin/player-history?id=' + encodeURIComponent(player.redtoothId));
+			const data = await response.json();
+			if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to load player history.');
+			playerHistory = data;
+		} catch (e) { historyError = e instanceof Error ? e.message : 'Unable to load player history.'; }
+		finally { historyLoading = false; }
 	}
 
 	async function logout() {
@@ -126,12 +140,27 @@
 		{:else if leaderboardLoading}<p class="muted">Loading global rankings…</p>
 		{:else if !leaderboard.standings.length}<div class="empty">No global ratings found. Run the network scan to calculate ratings from recorded tournament finishes.</div>
 		{:else}
-			<div class="table-wrap"><table class="rankings-table"><thead><tr><th>Rank</th><th>Player</th><th>TrueSkill</th><th>Games</th><th>Status</th><th>Redtooth ID</th></tr></thead><tbody>
+			<div class="table-wrap"><table class="rankings-table"><thead><tr><th>Rank</th><th>Player</th><th>TrueSkill</th><th>Games</th><th>Status</th><th>Redtooth ID</th><th>History</th></tr></thead><tbody>
 				{#each leaderboard.standings as player (player.redtoothId)}
-					<tr><td class="number">{player.position ?? '—'}</td><td>{player.name}</td><td class="number rating-score">{player.rating.toFixed(2)}</td><td class="number">{player.games.toLocaleString('en-GB')}</td><td><span class="status" class:current={!player.provisional} class:behind={player.provisional}>{player.provisional ? 'Provisional' : 'Established'}</span></td><td class="number">{player.redtoothId}</td></tr>
+					<tr><td class="number">{player.position ?? '—'}</td><td>{player.name}</td><td class="number rating-score">{player.rating.toFixed(2)}</td><td class="number">{player.games.toLocaleString('en-GB')}</td><td><span class="status" class:current={!player.provisional} class:behind={player.provisional}>{player.provisional ? 'Provisional' : 'Established'}</span></td><td class="number">{player.redtoothId}</td><td><button class="history-button" onclick={() => loadPlayerHistory(player)}>Inspect</button></td></tr>
 				{/each}
 			</tbody></table></div>
 			{#if leaderboard.total > leaderboard.standings.length}<p class="network-progress">Showing the top {leaderboard.standings.length.toLocaleString('en-GB')} of {leaderboard.total.toLocaleString('en-GB')} matching players.</p>{/if}
+		{/if}
+		{#if historyLoading}<p class="network-progress">Loading imported history…</p>{/if}
+		{#if historyError}<p class="error">{historyError}</p>{/if}
+		{#if playerHistory}
+			<div class="history-panel">
+				<div class="history-heading"><div><p class="eyebrow">PLAYER DATA DIAGNOSTIC</p><h3>{playerHistory.player.name} · {playerHistory.player.redtoothId}</h3></div><button class="quiet" onclick={() => playerHistory = null}>Close</button></div>
+				<div class="network-stats history-stats"><span><strong>{playerHistory.summary.finishRecords}</strong> imported finishes</span><span><strong>{playerHistory.summary.graphSeasons}</strong> graph snapshots</span><span><strong>{playerHistory.summary.venues}</strong> venues</span><span><strong>{playerHistory.seasons.length}</strong> venue-seasons</span></div>
+				{#if !playerHistory.seasons.length}<p class="empty">No graph snapshots or finishing records exist for this player.</p>{:else}
+					<div class="table-wrap history-table-wrap"><table class="history-table"><thead><tr><th>Venue</th><th>Season</th><th>Graph weeks</th><th>Imported finishes</th><th>Missing from finishes</th><th>Last saved</th></tr></thead><tbody>
+						{#each playerHistory.seasons as season}
+							<tr><td>{season.venueName} ({season.venueId})</td><td>{season.yearId}/{season.season}</td><td class="number">{season.graphWeeks.length ? season.graphWeeks.map((week) => week.weekNumber + ':' + week.points).join(', ') : 'No graph'}</td><td class="number">{season.finishes.length ? season.finishes.map((finish) => 'W' + finish.weekNumber + ' · #' + finish.position).join(', ') : 'None'}</td><td class="number">{season.graphWeeks.filter((week) => week.points > 0 && !season.finishes.some((finish) => finish.weekNumber === week.weekNumber)).map((week) => 'W' + week.weekNumber).join(', ') || '—'}</td><td class="number">{season.lastUpdatedAt ? new Date(season.lastUpdatedAt).toLocaleDateString('en-GB') : '—'}</td></tr>
+						{/each}
+					</tbody></table></div>
+				{/if}
+			</div>
 		{/if}
 	</section>
 	{#if scan.lastError}<p class="warning">{scan.lastError}</p>{/if}
@@ -166,7 +195,7 @@
 	h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.05em;margin:8px 0}.muted,footer{color:#AAA5A0}.muted{margin:0}
 	.actions{flex-wrap:wrap}button{border:1px solid #444247;border-radius:8px;padding:10px 14px;background:#303034;color:#F1EEE9;cursor:pointer}button:disabled{opacity:.5;cursor:wait}.quiet{background:transparent;border-color:transparent;color:#AAA5A0}
 
-	.leaderboard-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}.leaderboard-panel .table-heading{margin:0 0 16px}.leaderboard-panel h2{font-size:1.2rem;margin:5px 0}.leaderboard-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.leaderboard-filters input{width:min(300px,100%)}.leaderboard-filters select{width:min(360px,100%);padding:11px 13px;border:1px solid #444247;border-radius:8px;background:#222225;color:#fff;font:inherit}.rankings-table{min-width:760px}.rating-score{font-weight:750;color:#F1EEE9}\n\t.network-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}
+	.leaderboard-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}.leaderboard-panel .table-heading{margin:0 0 16px}.leaderboard-panel h2{font-size:1.2rem;margin:5px 0}.leaderboard-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.leaderboard-filters input{width:min(300px,100%)}.leaderboard-filters select{width:min(360px,100%);padding:11px 13px;border:1px solid #444247;border-radius:8px;background:#222225;color:#fff;font:inherit}.rankings-table{min-width:820px}.history-button{padding:6px 10px;font-size:.75rem}.history-panel{margin-top:18px;padding-top:18px;border-top:1px solid #444247}.history-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.history-heading h3{margin:4px 0 14px;font-size:1rem}.history-stats{margin:12px 0 18px}.history-table{min-width:1000px}.history-table-wrap{margin-top:12px}.rating-score{font-weight:750;color:#F1EEE9}\n\t.network-panel{padding:20px;border:1px solid #444247;border-radius:12px;background:#222225;margin:24px 0}
 	.network-panel h2{font-size:1.2rem;margin:5px 0}.network-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;flex-wrap:wrap}
 	.network-stats{display:flex;gap:24px;flex-wrap:wrap}.network-stats span{color:#AAA5A0;font-size:.8rem}.network-stats strong{display:block;color:#F1EEE9;font-size:1.25rem;font-variant-numeric:tabular-nums}
 	.network-progress{margin:12px 0 0;color:#AAA5A0;font-size:.8rem}
