@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateSkillRatingsFromEvents, rankPlayersByPoints } from './trueskill.js';
+import { calculateSkillRatingsFromEvents, rankPlayersByPoints, rankTopEightByPoints } from './trueskill.js';
 
 function event(id, placements, index = 1) {
 	return { eventId: String(id), yearId: 20, season: 4, weekNumber: index, completedAt: 200000 + index, placements };
@@ -94,14 +94,12 @@ test('partial results preserve top eight and tie all remaining attendees below t
 		name: `Player ${index + 1}`,
 		points: 100 - index * 5
 	}));
-	const { rankTopEightByPoints } = await import('./trueskill.js');
 	const ranked = rankTopEightByPoints(players);
 	assert.deepEqual(ranked.slice(0, 8).map((player) => player.position), [1, 2, 3, 4, 5, 6, 7, 8]);
 	assert.deepEqual(ranked.slice(8).map((player) => player.position), Array(8).fill(9));
 });
 
 test('ties at eighth remain known top-eight results', async () => {
-	const { rankTopEightByPoints } = await import('./trueskill.js');
 	const ranked = rankTopEightByPoints([
 		{ redtoothId: 1, points: 100 },
 		{ redtoothId: 2, points: 90 },
