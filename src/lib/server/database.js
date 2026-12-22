@@ -314,7 +314,7 @@ export function readNetworkRating(membershipId) {
 export function listNetworkRatings({ query = '', limit = 100 } = {}) {
 	const rows = database.prepare('SELECT membership_id, name, rating_json FROM network_ratings').all();
 	const term = String(query).trim().toLocaleLowerCase();
-	const standings = rows.map((row) => {
+	const allStandings = rows.map((row) => {
 		const rating = JSON.parse(String(row.rating_json));
 		return {
 			redtoothId: Number(row.membership_id),
@@ -325,10 +325,11 @@ export function listNetworkRatings({ query = '', limit = 100 } = {}) {
 			games: Number(rating.games) || 0,
 			provisional: Boolean(rating.provisional) || Number(rating.games) < 5
 		};
-	}).filter((item) => !term || item.name.toLocaleLowerCase().includes(term) || String(item.redtoothId).includes(term))
-		.sort((a, b) => b.rating - a.rating || b.mu - a.mu || a.name.localeCompare(b.name));
+	}).sort((a, b) => b.rating - a.rating || b.mu - a.mu || a.name.localeCompare(b.name))
+		.map((item, index) => ({ ...item, position: index + 1 }));
+	const standings = allStandings.filter((item) => !term || item.name.toLocaleLowerCase().includes(term) || String(item.redtoothId).includes(term));
 	const total = standings.length;
-	return { total, standings: standings.slice(0, Math.max(1, Math.min(500, Number(limit) || 100))).map((item, index) => ({ ...item, position: index + 1 })) };
+	return { total, standings: standings.slice(0, Math.max(1, Math.min(500, Number(limit) || 100))) };
 }
 
 export function createNetworkScanRun(phase, venueTotal) {
