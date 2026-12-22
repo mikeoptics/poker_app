@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { calculateMikeMark, calculateSkillRatingsFromEvents } from './trueskill.js';
+import { applyMikeMarkHandicap, calculateMikeMark, calculateSkillRatingsFromEvents } from './trueskill.js';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const DATA_ROOT = path.join(PROJECT_ROOT, '.data');
@@ -350,14 +350,20 @@ export function listNetworkRatings({ query = '', limit = 100, venueId = '' } = {
 			recentSkill: rating.recentSkill != null && Number.isFinite(Number(rating.recentSkill)) ? Number(rating.recentSkill) : null,
 			recentSkillEvents: Number(rating.recentSkillEvents) || 0
 		};
-	}).sort((a, b) => (b.mikeMark ?? -Infinity) - (a.mikeMark ?? -Infinity) || a.name.localeCompare(b.name));
+	});
+	const handicappedStandings = applyMikeMarkHandicap(allStandings);
+	handicappedStandings.sort((a, b) => {
+		if (a.mikeMark == null && b.mikeMark != null) return 1;
+		if (b.mikeMark == null && a.mikeMark != null) return -1;
+		return (b.mikeMark ?? 0) - (a.mikeMark ?? 0) || a.name.localeCompare(b.name);
+	});
 	let rankedPosition = 0;
-	for (const item of allStandings) {
+	for (const item of handicappedStandings) {
 		// The visible leaderboard is ranked by MMark; players without a
 		// calculable recent score remain at the bottom without a numeric rank.
 		item.position = item.mikeMark == null ? null : ++rankedPosition;
 	}
-	const standings = allStandings.filter((item) => !term || item.name.toLocaleLowerCase().includes(term) || String(item.redtoothId).includes(term));
+	const standings = handicappedStandings.filter((item) => !term || item.name.toLocaleLowerCase().includes(term) || String(item.redtoothId).includes(term));
 	const total = standings.length;
 	return { total, standings: standings.slice(0, Math.max(1, Math.min(500, Number(limit) || 100))) };
 }
