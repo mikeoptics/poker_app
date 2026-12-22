@@ -144,7 +144,7 @@
 
 	<section class="leaderboard-panel">
 		<div class="table-heading">
-			<div><p class="eyebrow">STACKS GLOBAL RANKING</p><h2>Global MMark rankings</h2><p class="muted">{leaderboard.total.toLocaleString('en-GB')} players · ordered by recent three-week performance{leaderboardVenueId ? ' · venue-specific' : ' · global}</p></div>
+			<div><p class="eyebrow">STACKS GLOBAL RANKING</p><h2>Global MMark rankings</h2><p class="muted">{leaderboard.total.toLocaleString('en-GB')} players · ordered by recent three-week performance{leaderboardVenueId ? ' · venue-specific' : ' · global'}</p></div>
 			<div class="leaderboard-filters"><select bind:value={leaderboardVenueId} onchange={() => void loadLeaderboard()} aria-label="Filter rankings by venue"><option value="">All venues · Global ranking</option>{#each leaderboard.venues ?? [] as venue (venue.venueId)}<option value={venue.venueId}>{venue.venueName} ({venue.venueId})</option>{/each}</select><input bind:value={leaderboardSearch} oninput={() => void loadLeaderboard()} placeholder="Search player or Redtooth ID" aria-label="Search rankings" /></div>
 		</div>
 		{#if historyLoading}<p class="network-progress">Loading imported history…</p>{/if}
