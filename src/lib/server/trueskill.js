@@ -229,6 +229,34 @@ function calculateBaseRatings(events = [], asOf = Date.now()) {
 	return ratings;
 }
 
+
+/**
+ * MikeMark: mean of the last three calendar-week point scores, with an 8%
+ * compounded reduction for each week of age. Missed weeks are gaps: they are
+ * excluded from the divisor rather than treated as zero-point results.
+ */
+export function calculateMikeMark(events = [], asOf = Date.now()) {
+	const byPlayer = new Map();
+	for (const event of events) {
+		const playedAt = Number(event.completedAt);
+		if (!Number.isFinite(playedAt) || playedAt > Number(asOf)) continue;
+		const ageWeeks = Math.round((Number(asOf) - playedAt) / WEEK);
+		if (ageWeeks < 0 || ageWeeks > 2) continue;
+		for (const player of Array.isArray(event.placements) ? event.placements : []) {
+			const id = Number(player.redtoothId);
+			const points = Number(player.points);
+			if (!Number.isSafeInteger(id) || id <= 0 || !Number.isFinite(points) || points <= 0) continue;
+			if (!byPlayer.has(id)) byPlayer.set(id, new Map());
+			// A membership ID belongs to one venue, so one weekly result is expected.
+			byPlayer.get(id).set(ageWeeks, points);
+		}
+	}
+	return new Map([...byPlayer].map(([id, weeks]) => {
+		const adjusted = [...weeks].map(([age, points]) => points * Math.pow(0.92, age));
+		return [id, adjusted.reduce((sum, value) => sum + value, 0) / adjusted.length];
+	}));
+}
+
 export function calculateSkillRatingsFromEvents(events = [], asOf = Date.now()) {
 	const allEvents = Array.isArray(events) ? events : [];
 	const ratings = calculateBaseRatings(allEvents, asOf);
