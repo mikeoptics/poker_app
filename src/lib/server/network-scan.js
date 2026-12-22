@@ -301,9 +301,9 @@ export function ensureNetworkScheduler() {
 	if (schedulerStarted) return;
 	// Rebuild stored global ratings once when the rating algorithm changes;
 	// historical finish records are already persisted and need not be rescanned.
-	if (getNetworkScanState('rating_algorithm_version') !== '5') {
+	if (getNetworkScanState('rating_algorithm_version') !== '6') {
 		recalculateRatings();
-		setNetworkScanState('rating_algorithm_version', '5');
+		setNetworkScanState('rating_algorithm_version', '6');
 	}
 	schedulerStarted = true;
 	// Resume an interrupted scan after a server restart; otherwise run at the weekly cadence.
