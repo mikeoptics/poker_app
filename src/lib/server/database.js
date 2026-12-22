@@ -309,6 +309,28 @@ export function readNetworkRating(membershipId) {
 	const row = database.prepare('SELECT rating_json FROM network_ratings WHERE membership_id=?').get(Number(membershipId));
 	return row ? JSON.parse(String(row.rating_json)) : null;
 }
+
+/** Return the global TrueSkill leaderboard, ordered by conservative skill score. */
+export function listNetworkRatings({ query = '', limit = 100 } = {}) {
+	const rows = database.prepare('SELECT membership_id, name, rating_json FROM network_ratings').all();
+	const term = String(query).trim().toLocaleLowerCase();
+	const standings = rows.map((row) => {
+		const rating = JSON.parse(String(row.rating_json));
+		return {
+			redtoothId: Number(row.membership_id),
+			name: String(row.name || rating.name || 'Player'),
+			rating: Math.max(0, Number(rating.mu) - 3 * Number(rating.sigma)),
+			mu: Number(rating.mu) || 0,
+			sigma: Number(rating.sigma) || 0,
+			games: Number(rating.games) || 0,
+			provisional: Boolean(rating.provisional) || Number(rating.games) < 5
+		};
+	}).filter((item) => !term || item.name.toLocaleLowerCase().includes(term) || String(item.redtoothId).includes(term))
+		.sort((a, b) => b.rating - a.rating || b.mu - a.mu || a.name.localeCompare(b.name));
+	const total = standings.length;
+	return { total, standings: standings.slice(0, Math.max(1, Math.min(500, Number(limit) || 100))).map((item, index) => ({ ...item, position: index + 1 })) };
+}
+
 export function createNetworkScanRun(phase, venueTotal) {
 	const result = database.prepare(`INSERT INTO network_scan_runs (started_at, status, phase, venues_total)
 		VALUES (?, 'running', ?, ?)`).run(Date.now(), String(phase), Number(venueTotal));
