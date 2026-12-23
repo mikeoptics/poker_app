@@ -293,13 +293,27 @@ async function getLeagueTable(venueId) {
 		fetchSeasonTable(venueId, previous.season, previous.yearId)
 	]);
 
-	const directoryById = new Map();
+	// Keep every named player searchable, even if Redtooth changes its
+	// getGraph markup and we cannot extract a membership ID. ID-linked
+	// records take precedence; otherwise de-duplicate by normalized name.
+	const directory = new Map();
+	const directoryKey = (player) => Number.isSafeInteger(Number(player.redtoothId)) && Number(player.redtoothId) > 0
+		? `id:${Number(player.redtoothId)}`
+		: `name:${String(player.name ?? '').trim().toLowerCase().replace(/\\s+/g, ' ')}`;
 	for (const player of previousPlayers) {
-		if (player.redtoothId === null) continue;
-		directoryById.set(player.redtoothId, { ...player, games: 0, points: 0, position: 0, qualification: null, qualificationMarker: null });
+		if (!player.name?.trim()) continue;
+		directory.set(directoryKey(player), {
+			...player,
+			games: 0,
+			points: 0,
+			position: 0,
+			qualification: null,
+			qualificationMarker: null
+		});
 	}
 	for (const player of players) {
-		if (player.redtoothId !== null) directoryById.set(player.redtoothId, player);
+		if (!player.name?.trim()) continue;
+		directory.set(directoryKey(player), player);
 	}
 
 	return {
@@ -307,7 +321,7 @@ async function getLeagueTable(venueId) {
 		season: current.season,
 		yearId: current.yearId,
 		players,
-		playerDirectory: [...directoryById.values()],
+		playerDirectory: [...directory.values()],
 		previousSeason: previous,
 		fetchedAt: new Date().toISOString()
 	};
