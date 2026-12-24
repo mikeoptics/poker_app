@@ -10,15 +10,27 @@ function hashSessionId(value) {
   return createHash('sha256').update(value).digest('hex');
 }
 
-function readCookie(headers, name) {
+function readSetCookies(headers) {
   const values = typeof headers.getSetCookie === 'function'
     ? headers.getSetCookie()
     : [headers.get('set-cookie') || ''];
-  for (const value of values) {
-    const pair = String(value).split(';', 1)[0].trim();
-    if (pair.toLowerCase().startsWith(name.toLowerCase() + '=')) return pair;
+  return values.map((value) => String(value).split(';', 1)[0].trim()).filter(Boolean);
+}
+
+function mergeCookieHeader(current, headers) {
+  const jar = new Map(String(current || '').split(';').map((part) => part.trim()).filter(Boolean)
+    .map((pair) => [pair.split('=', 1)[0], pair]));
+  for (const pair of readSetCookies(headers)) {
+    const name = pair.split('=', 1)[0];
+    if (name) jar.set(name, pair);
   }
-  return '';
+  return [...jar.values()].join('; ');
+}
+
+function readCookie(headers, name) {
+  return readSetCookies(headers).find((pair) =>
+    pair.toLowerCase().startsWith(name.toLowerCase() + '=')
+  ) || '';
 }
 
 export function getTdSession(cookies) {
@@ -57,8 +69,8 @@ export async function loginTd(username, password) {
   const options = { redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0' } };
   const loginPage = await fetch(REDTOOTH_LOGIN_URL, options);
   if (!loginPage.ok) throw new Error('Could not start a Redtooth login session.');
-  let cookie = readCookie(loginPage.headers, 'PHPSESSID');
-  if (!cookie) throw new Error('Redtooth did not issue a session cookie.');
+  let cookie = mergeCookieHeader('', loginPage.headers);
+  if (!readCookie(loginPage.headers, 'PHPSESSID')) throw new Error('Redtooth did not issue a session cookie.');
 
   const response = await fetch(REDTOOTH_LOGIN_URL, {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15000),
@@ -73,14 +85,14 @@ export async function loginTd(username, password) {
   if (response.status !== 302 || !location.includes('/venue_admin/home')) {
     return { ok: false, error: 'Redtooth did not accept those login details.' };
   }
-  const rotatedCookie = readCookie(response.headers, 'PHPSESSID');
-  if (rotatedCookie) cookie = rotatedCookie;
+  cookie = mergeCookieHeader(cookie, response.headers);
 
   const home = await fetch(new URL(location, REDTOOTH_LOGIN_URL), {
     signal: AbortSignal.timeout(15000),
     headers: { 'User-Agent': 'Mozilla/5.0', Cookie: cookie, Referer: REDTOOTH_LOGIN_URL }
   });
   if (!home.ok) throw new Error('Redtooth dashboard could not be loaded.');
+  cookie = mergeCookieHeader(cookie, home.headers);
   const html = await home.text();
   const match = html.match(/GetLeagueTable\(\s*['"]?(\d{1,12})['"]?\s*,/i);
   if (!match) throw new Error('The Redtooth account is authenticated, but no venue was found on its dashboard.');
