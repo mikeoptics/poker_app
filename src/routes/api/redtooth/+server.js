@@ -299,7 +299,7 @@ async function getLeagueTable(venueId) {
 	const directory = new Map();
 	const directoryKey = (player) => Number.isSafeInteger(Number(player.redtoothId)) && Number(player.redtoothId) > 0
 		? `id:${Number(player.redtoothId)}`
-		: `name:${String(player.name ?? '').trim().toLowerCase().replace(/\\s+/g, ' ')}`;
+		: `name:${String(player.name ?? '').trim().toLowerCase().replace(/\s+/g, ' ')}`;
 	for (const player of previousPlayers) {
 		if (!player.name?.trim()) continue;
 		directory.set(directoryKey(player), {
@@ -571,7 +571,7 @@ async function getYearEndPollData(venueId, calendarYear = 2026) {
 	]);
 	const playerKey = (player) => Number.isSafeInteger(Number(player.redtoothId)) && Number(player.redtoothId) > 0
 		? `id:${Number(player.redtoothId)}`
-		: `name:${String(player.name ?? '').trim().toLocaleLowerCase('en-GB').replace(/\\s+/g, ' ')}`;
+		: `name:${String(player.name ?? '').trim().toLocaleLowerCase('en-GB').replace(/\s+/g, ' ')}`;
 	const playedThisYear = new Map();
 	for (const season of yearTables) {
 		for (const player of season.players) {
@@ -597,8 +597,8 @@ async function getYearEndPollData(venueId, calendarYear = 2026) {
 		const key = playerKey(player);
 		return !playedBefore.has(key);
 	}).sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
-	const allNamesText = allPlayers.map((player) => player.name).join('\\n');
-	const newcomerNamesText = newcomers.map((player) => player.name).join('\\n');
+	const allNamesText = allPlayers.map((player) => player.name).join('\n');
+	const newcomerNamesText = newcomers.map((player) => player.name).join('\n');
 	return {
 		year: calendarYear,
 		venueId: Number(venueId),
