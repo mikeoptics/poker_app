@@ -545,6 +545,75 @@ async function submitDirectorResults(session, gameId, results) {
 	return { submitted: data.length, response: result };
 }
 
+/**
+ * Year-end venue poll data. Redtooth year IDs are mapped to calendar
+ * years using the existing season anchor (year 20 = 2026).
+ */
+async function getYearEndPollData(venueId, calendarYear = 2026) {
+	const yearId = YEAR_ANCHOR_ID + (calendarYear - 2026);
+	if (!Number.isInteger(calendarYear) || calendarYear < 2026 || calendarYear > 2026) {
+		throw new Error('Year-end exports are currently available for 2026 only.');
+	}
+	const seasonKeys = Array.from({ length: 4 }, (_, index) => ({ yearId, season: index + 1 }));
+	const historicKeys = [];
+	for (let historicalYearId = 1; historicalYearId < yearId; historicalYearId++) {
+		for (let season = 1; season <= 4; season++) historicKeys.push({ yearId: historicalYearId, season });
+	}
+	const [yearTables, historicTables] = await Promise.all([
+		mapWithConcurrency(seasonKeys, 4, async (item) => ({
+			...item,
+			players: await fetchSeasonTable(venueId, item.season, item.yearId)
+		})),
+		mapWithConcurrency(historicKeys, 8, async (item) => ({
+			...item,
+			players: await fetchSeasonTable(venueId, item.season, item.yearId)
+		}))
+	]);
+	const playerKey = (player) => Number.isSafeInteger(Number(player.redtoothId)) && Number(player.redtoothId) > 0
+		? `id:${Number(player.redtoothId)}`
+		: `name:${String(player.name ?? '').trim().toLocaleLowerCase('en-GB').replace(/\\s+/g, ' ')}`;
+	const playedThisYear = new Map();
+	for (const season of yearTables) {
+		for (const player of season.players) {
+			if (!player.name?.trim() || !(Number(player.games) > 0)) continue;
+			const key = playerKey(player);
+			const existing = playedThisYear.get(key);
+			playedThisYear.set(key, {
+				name: player.name.trim(),
+				redtoothId: player.redtoothId ?? existing?.redtoothId ?? null,
+				games: (existing?.games ?? 0) + Number(player.games),
+				seasonsPlayed: [...new Set([...(existing?.seasonsPlayed ?? []), season.season])]
+			});
+		}
+	}
+	const playedBefore = new Set();
+	for (const season of historicTables) {
+		for (const player of season.players) {
+			if (player.name?.trim() && Number(player.games) > 0) playedBefore.add(playerKey(player));
+		}
+	}
+	const allPlayers = [...playedThisYear.values()].sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
+	const newcomers = allPlayers.filter((player) => {
+		const key = playerKey(player);
+		return !playedBefore.has(key);
+	}).sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
+	const allNamesText = allPlayers.map((player) => player.name).join('\\n');
+	const newcomerNamesText = newcomers.map((player) => player.name).join('\\n');
+	return {
+		year: calendarYear,
+		venueId: Number(venueId),
+		definition: 'Played means Redtooth records at least one game in a venue season table during the calendar year. Newcomer means no recorded games at this venue in any earlier Redtooth year.',
+		counts: { players: allPlayers.length, newcomers: newcomers.length },
+		newcomers,
+		players: allPlayers,
+		copy: {
+			newcomers: newcomerNamesText,
+			players: allNamesText
+		},
+		fetchedAt: new Date().toISOString()
+	};
+}
+
 export async function GET({ url, cookies }) {
 	try {
 		const mode = url.searchParams.get('mode') ?? 'league';
@@ -678,6 +747,11 @@ export async function GET({ url, cookies }) {
 		}
 
 		const session = getTdSession(cookies);
+		if (mode === 'year-end') {
+			if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
+			const result = await getYearEndPollData(session.venueId, Number(url.searchParams.get('year') ?? 2026));
+			return json({ ok: true, ...result });
+		}
 		if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
 		if (mode === 'weeks') {
 			const result = await getDirectorWeeks(session);
