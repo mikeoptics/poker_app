@@ -812,7 +812,7 @@ export async function GET({ url, cookies }) {
 			const venueId = url.searchParams.get('venueId') ?? '';
 			const gameId = Number(url.searchParams.get('gameId'));
 			const weekNumber = Number(url.searchParams.get('weekNumber'));
-			if (!/^\\d+$/.test(venueId) || Number(venueId) <= 0) {
+			if (!/^\d+$/.test(venueId) || Number(venueId) <= 0) {
 				return json({ ok: false, error: 'A valid Redtooth venue is required.' }, { status: 400 });
 			}
 			if (!Number.isSafeInteger(gameId) || gameId <= 0 || !Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 13) {
