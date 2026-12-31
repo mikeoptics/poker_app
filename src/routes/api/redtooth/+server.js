@@ -842,12 +842,29 @@ export async function GET({ url, cookies }) {
 				fetchSeasonTable(session.venueId, current.season, current.yearId)
 			]);
 			const weekHtml = await weekResponse.text();
-			if (/loginTournamentDirector|name=["']password["']/i.test(weekHtml) && !/<select\b/i.test(weekHtml)) {
-				throw new Error('Redtooth session expired while retrieving the submitted results.');
-			}
 			const weekPlayers = parseDirectorWeekPlayers(weekHtml)
 				.filter((player) => player.position > 0)
 				.sort((a, b) => a.position - b.position);
+
+			// Do not infer an expired session from a generic password field:
+			// Redtooth may include account/password markup on otherwise valid
+			// director pages. The final URL and actual score controls are stronger
+			// indicators of whether this request reached the requested edit page.
+			const redirectedToLogin = /\/venue_admin\/login(?:[/?#]|$)/i.test(weekResponse.url);
+			const loginPage = /id=["']loginTournamentDirector["']/i.test(weekHtml)
+				|| (/name=["']password["']/i.test(weekHtml) && weekPlayers.length === 0);
+			if (redirectedToLogin || loginPage) {
+				console.error('Redtooth share-results authentication diagnostic:', {
+					status: weekResponse.status,
+					finalUrl: weekResponse.url,
+					title: cleanText(weekHtml.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? ''),
+					passwordField: /name=["']password["']/i.test(weekHtml),
+					scoreSelectCount: [...weekHtml.matchAll(/<select\b/gi)].length,
+					parsedPlayerCount: weekPlayers.length,
+					pageStart: cleanText(weekHtml).slice(0, 350)
+				});
+				throw new Error('Redtooth redirected the submitted-week request to its login page. The Tournament Director session needs to be refreshed.');
+			}
 			if (!weekPlayers.length) throw new Error('Redtooth did not return the saved finishing positions for this week.');
 			if (!leaguePlayers.length) throw new Error('Redtooth did not return the updated league table.');
 			return json({
