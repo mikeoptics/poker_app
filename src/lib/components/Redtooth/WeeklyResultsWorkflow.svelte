@@ -146,7 +146,6 @@
 
 	function submitResults() {
 		if (selected?.demoMode || !selected?.gameId || submitting) return;
-		if (!window.confirm(`Submit the finishing positions for ${selected.label} to Redtooth? You will need to sign in to Redtooth again.`)) return;
 		submitError = '';
 		submitStatus = '';
 		tdUsername = '';
@@ -351,22 +350,6 @@
 				</div>
 				<p class="muted">Each finishing position can only be assigned once. Selecting “Not placed” removes that player from the scoring positions.</p>
 			{/if}
-			{#if showTdLogin}
-				<section class="td-login" aria-labelledby="td-login-title">
-					<h3 id="td-login-title">Confirm Tournament Director login</h3>
-					<p class="muted">Sign in to Redtooth again. STACKS will use the fresh session cookie for this submission. Your password is not saved.</p>
-					<label>Redtooth username
-						<input type="text" autocomplete="username" bind:value={tdUsername} disabled={submitting} />
-					</label>
-					<label>Redtooth password
-						<input type="password" autocomplete="current-password" bind:value={tdPassword} disabled={submitting} />
-					</label>
-					<div class="actions">
-						<button class="primary" onclick={confirmTdLoginAndSubmit} disabled={submitting}>{submitting ? 'Signing in and submitting…' : 'Log in and submit results'}</button>
-						<button class="secondary" onclick={() => { showTdLogin = false; tdPassword = ''; }} disabled={submitting}>Cancel</button>
-					</div>
-				</section>
-			{/if}
 			{#if submitError}<p class="error" role="alert">{submitError}</p>{/if}
 			{#if submitStatus}<p class="success" role="status">{submitStatus}</p>{/if}
 			<div class="actions">
@@ -397,6 +380,26 @@
 			{#if submitError}<p class="error" role="alert">{submitError}</p>{/if}
 			{#if submitStatus}<p class="success" role="status">{submitStatus}</p>{/if}
 			{#if shareStatus}<p class="muted" role="status">{shareStatus}</p>{/if}
+			{#if showTdLogin}
+				<div class="td-login-backdrop">
+					<section class="td-login" role="dialog" aria-modal="true" aria-labelledby="td-login-title">
+						<h3 id="td-login-title">Submit {selected.label} to Redtooth</h3>
+						<p class="muted">Log in with your Redtooth Tournament Director details to confirm and submit these finishing positions for <strong>{selected.label}</strong>. STACKS will use the fresh session for this submission. Your password is not saved.</p>
+						<label>Redtooth username
+							<input type="text" autocomplete="username" bind:value={tdUsername} disabled={submitting} />
+						</label>
+						<label>Redtooth password
+							<input type="password" autocomplete="current-password" bind:value={tdPassword} disabled={submitting} />
+						</label>
+						{#if submitError}<p class="error" role="alert">{submitError}</p>{/if}
+						<div class="actions">
+							<button class="primary" onclick={confirmTdLoginAndSubmit} disabled={submitting}>{submitting ? 'Signing in and submitting…' : 'Confirm and submit results'}</button>
+							<button class="secondary" onclick={() => { showTdLogin = false; tdPassword = ''; submitError = ''; }} disabled={submitting}>Cancel</button>
+						</div>
+					</section>
+				</div>
+			{/if}
+
 			<button class="text-button" onclick={onClose}>Close results</button>
 			{#if !selected.demoMode}
 				<div class="actions">
@@ -431,7 +434,10 @@
 	.result-row{display:grid;grid-template-columns:72px minmax(0,1fr) 110px;gap:10px;align-items:center;padding:12px 8px;border-bottom:1px solid #30373d}
 	.result-head{color:#AAA5A0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
 	.result-row span{overflow-wrap:anywhere}.payout{text-align:right;color:#B65345;font-variant-numeric:tabular-nums}
-	.td-login{display:grid;gap:12px;margin:18px 0;padding:18px;border:1px solid #66534e;border-radius:12px;background:#19191b}
+	.td-login-backdrop{position:fixed;inset:0;z-index:2;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.78)}
+	.td-login{display:grid;gap:12px;width:min(460px,100%);padding:22px;border:1px solid #66534e;border-radius:12px;background:#19191b;box-shadow:0 20px 60px #000b}
+	.td-login h3{margin:0;font-size:19px}
+	.td-login p{margin:0;font-size:13px;line-height:1.5}
 	.td-login h3{margin:0;font-size:17px}
 	.td-login p{margin:0;font-size:13px}
 	.td-login label{display:grid;gap:6px;color:#D8D2CC;font-size:13px;font-weight:700}
