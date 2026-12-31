@@ -407,7 +407,7 @@
 			{#if shareStatus}<p class="muted" role="status">{shareStatus}</p>{/if}
 			{#if showTdLogin}
 				<div class="td-login-backdrop">
-					<section class="td-login" role="dialog" aria-modal="true" aria-labelledby="td-login-title">
+					<div class="td-login" role="group" aria-labelledby="td-login-title">
 						<h3 id="td-login-title">Submit {selected.label} to Redtooth</h3>
 						<p class="muted">Log in with your Redtooth Tournament Director details to confirm and submit these finishing positions for <strong>{selected.label}</strong>.</p>
 						<label>Redtooth username
@@ -421,7 +421,7 @@
 							<button class="primary" onclick={confirmTdLoginAndSubmit} disabled={submitting}>{submitting ? 'Signing in and submitting…' : 'Confirm and submit results'}</button>
 							<button class="secondary" onclick={() => { showTdLogin = false; tdPassword = ''; submitError = ''; }} disabled={submitting}>Cancel</button>
 						</div>
-					</section>
+					</div>
 				</div>
 			{/if}
 
