@@ -1,5 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
+	import { pointsForPlace } from '#lib/redtooth.js';
 
 	let {
 		venueId,
@@ -207,11 +208,16 @@
 			if (!standingsResponse.ok || !standingsData.ok) throw new Error(standingsData.error || 'Unable to load updated league scores.');
 			const leaguePlayers = [...(standingsData.players ?? [])].sort((a, b) => Number(a.position) - Number(b.position));
 			if (!leaguePlayers.length) throw new Error('Redtooth returned no league scores to share.');
-			const width = 1200;
+			const width = 1600;
 			const padding = 64;
-			const rowHeight = 58;
-			const headerHeight = 250;
-			const height = padding * 2 + headerHeight + Math.max(1, leaguePlayers.length) * rowHeight;
+			const gap = 48;
+			const columnWidth = (width - padding * 2 - gap) / 2;
+			const leftX = padding;
+			const rightX = padding + columnWidth + gap;
+			const rowHeight = 48;
+			const headerHeight = 230;
+			const todayRows = finishingOrder;
+			const height = padding * 2 + headerHeight + Math.max(todayRows.length, leaguePlayers.length, 1) * rowHeight;
 			const canvas = document.createElement('canvas');
 			canvas.width = width;
 			canvas.height = height;
@@ -219,39 +225,57 @@
 			if (!ctx) throw new Error('Unable to create results image.');
 			ctx.fillStyle = '#111519';
 			ctx.fillRect(0, 0, width, height);
-			ctx.fillStyle = '#8fa99a';
-			ctx.font = '700 22px system-ui, sans-serif';
-			ctx.fillText('UPDATED LEAGUE STANDINGS', padding, padding + 18);
 			ctx.fillStyle = '#F1EEE9';
-			ctx.font = '800 48px system-ui, sans-serif';
-			ctx.fillText(String(venueName || 'Poker tournament').slice(0, 38), padding, padding + 82);
+			ctx.font = '800 46px system-ui, sans-serif';
+			ctx.fillText(String(venueName || 'Poker tournament').slice(0, 38), padding, padding + 48);
 			ctx.fillStyle = '#AAA5A0';
-			ctx.font = '500 25px system-ui, sans-serif';
-			ctx.fillText(String(selected?.label || 'Weekly results'), padding, padding + 130);
-			ctx.fillText(new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date()), padding, padding + 170);
+			ctx.font = '500 24px system-ui, sans-serif';
+			ctx.fillText(String(selected?.label || 'Weekly results'), padding, padding + 92);
+			ctx.fillText(new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date()), padding, padding + 128);
 			ctx.fillStyle = '#8fa99a';
-			ctx.font = '700 17px system-ui, sans-serif';
-			ctx.fillText('RANK', padding, padding + 225);
-			ctx.fillText('PLAYER', padding + 120, padding + 225);
-			ctx.fillText('GAMES', width - padding - 270, padding + 225);
-			ctx.fillText('POINTS', width - padding - 20, padding + 225);
-			leaguePlayers.forEach((player, index) => {
+			ctx.font = '800 21px system-ui, sans-serif';
+			ctx.fillText('TODAY\'S RESULTS', leftX, padding + 190);
+			ctx.fillText('UPDATED LEAGUE RESULTS', rightX, padding + 190);
+			ctx.fillStyle = '#444247';
+			ctx.fillRect(padding, padding + headerHeight - 20, width - padding * 2, 1);
+			todayRows.forEach((player, index) => {
 				const y = padding + headerHeight + index * rowHeight;
 				ctx.fillStyle = index % 2 ? '#222225' : '#303034';
-				ctx.fillRect(padding, y, width - padding * 2, rowHeight);
+				ctx.fillRect(leftX, y, columnWidth, rowHeight);
 				ctx.fillStyle = '#a9b5ad';
-				ctx.font = '700 22px system-ui, sans-serif';
-				ctx.fillText(String(player.position), padding + 20, y + 37);
+				ctx.font = '700 19px system-ui, sans-serif';
+				ctx.fillText(String(player.position) + '.', leftX + 14, y + 31);
 				ctx.fillStyle = '#f0f2f0';
-				ctx.font = '600 24px system-ui, sans-serif';
-				ctx.fillText(String(player.name || 'Player').slice(0, 38), padding + 120, y + 37, width - 560);
-				ctx.fillStyle = '#AAA5A0';
-				ctx.font = '600 22px system-ui, sans-serif';
-				ctx.textAlign = 'right';
-				ctx.fillText(String(player.games ?? 0), width - padding - 270, y + 37);
+				ctx.font = '600 20px system-ui, sans-serif';
+				ctx.fillText(String(player.name || 'Player').slice(0, 28), leftX + 62, y + 31, columnWidth - 210);
 				ctx.fillStyle = '#B65345';
-				ctx.font = '700 23px system-ui, sans-serif';
-				ctx.fillText(String(player.points ?? 0), width - padding - 20, y + 37);
+				ctx.font = '700 19px system-ui, sans-serif';
+				ctx.textAlign = 'right';
+				const suffix = player.position === 1 ? 'st' : player.position === 2 ? 'nd' : player.position === 3 ? 'rd' : 'th';
+				ctx.fillText(`${player.position}${suffix} · ${pointsForPlace(player.position)} pts`, leftX + columnWidth - 14, y + 31);
+				ctx.textAlign = 'left';
+			});
+			leaguePlayers.forEach((player, index) => {
+				const y = padding + headerHeight + index * rowHeight;
+				if (index === 3 || index === 11) {
+					ctx.fillStyle = '#B65345';
+					ctx.fillRect(rightX, y - 2, columnWidth, 3);
+				}
+				ctx.fillStyle = index % 2 ? '#222225' : '#303034';
+				ctx.fillRect(rightX, y, columnWidth, rowHeight);
+				ctx.fillStyle = '#a9b5ad';
+				ctx.font = '700 19px system-ui, sans-serif';
+				ctx.fillText(String(player.position) + '.', rightX + 14, y + 31);
+				ctx.fillStyle = '#f0f2f0';
+				ctx.font = '600 20px system-ui, sans-serif';
+				ctx.fillText(String(player.name || 'Player').slice(0, 27), rightX + 62, y + 31, columnWidth - 230);
+				ctx.fillStyle = '#AAA5A0';
+				ctx.font = '600 18px system-ui, sans-serif';
+				ctx.textAlign = 'right';
+				ctx.fillText(`${player.games ?? 0} games`, rightX + columnWidth - 110, y + 31);
+				ctx.fillStyle = '#B65345';
+				ctx.font = '700 19px system-ui, sans-serif';
+				ctx.fillText(String(player.points ?? 0) + ' pts', rightX + columnWidth - 14, y + 31);
 				ctx.textAlign = 'left';
 			});
 			const blob = await new Promise((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Could not export the results image.')), 'image/png'));
@@ -276,8 +300,9 @@
 	}
 </script>
 
-<dialog open class="workflow" aria-labelledby="workflow-title">
-	<div class="panel">
+<dialog open class="workflow" aria-labelledby="workflow-title" onclick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+	<div class="panel" onclick={(event) => event.stopPropagation()}>
+		<button class="close-button" type="button" aria-label="Close results" onclick={onClose}>×</button>
 		{#if !selected && !editingWeek}
 			<p class="eyebrow">REDTOOTH · WEEKLY RECORD</p>
 			<h2 id="workflow-title">Select the week to record</h2>
@@ -400,7 +425,6 @@
 				</div>
 			{/if}
 
-			<button class="text-button" onclick={onClose}>Close results</button>
 			{#if !selected.demoMode}
 				<div class="actions">
 					<button class="primary" onclick={submitResults} disabled={submitting || Boolean(selected?.submittedAt) || Boolean(submitStatus)}>{submitting ? 'Submitting…' : submitStatus ? 'Submitted to Redtooth' : 'Submit to Redtooth'}</button>
@@ -413,7 +437,9 @@
 
 <style>
 	.workflow{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:16px;border:0;background:rgba(0,0,0,.78);color:inherit;overflow:auto}
-	.panel{width:min(720px,100%);max-height:min(92dvh,900px);overflow:auto;padding:clamp(20px,4vw,36px);border:1px solid #444247;border-radius:16px;background:#222225;color:#F1EEE9;box-shadow:0 24px 80px #0009}
+	.panel{position:relative;width:min(720px,100%);max-height:min(92dvh,900px);overflow:auto;padding:clamp(20px,4vw,36px);border:1px solid #444247;border-radius:16px;background:#222225;color:#F1EEE9;box-shadow:0 24px 80px #0009}
+	.close-button{position:absolute;top:14px;right:16px;width:40px;height:40px;border:0;border-radius:8px;background:transparent;color:#F1EEE9;font-size:32px;line-height:1;cursor:pointer}
+	.close-button:hover{background:#38383d}
 	.eyebrow{margin:0 0 9px;color:#98483D;font-size:11px;font-weight:800;letter-spacing:.14em}
 	h2{margin:0;font-size:clamp(24px,5vw,34px);letter-spacing:-.04em}
 	.intro,.muted{color:#AAA5A0;line-height:1.5}
