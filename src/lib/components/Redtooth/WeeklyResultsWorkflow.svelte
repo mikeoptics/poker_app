@@ -384,7 +384,7 @@
 				<div class="td-login-backdrop">
 					<section class="td-login" role="dialog" aria-modal="true" aria-labelledby="td-login-title">
 						<h3 id="td-login-title">Submit {selected.label} to Redtooth</h3>
-						<p class="muted">Log in with your Redtooth Tournament Director details to confirm and submit these finishing positions for <strong>{selected.label}</strong>. STACKS will use the fresh session for this submission. Your password is not saved.</p>
+						<p class="muted">Log in with your Redtooth Tournament Director details to confirm and submit these finishing positions for <strong>{selected.label}</strong>.</p>
 						<label>Redtooth username
 							<input type="text" autocomplete="username" bind:value={tdUsername} disabled={submitting} />
 						</label>
