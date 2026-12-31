@@ -236,7 +236,7 @@
 			ctx.fillText(new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date()), padding, padding + 128);
 			ctx.fillStyle = '#8fa99a';
 			ctx.font = '800 21px system-ui, sans-serif';
-			ctx.fillText('TODAY\'S RESULTS', leftX, padding + 190);
+			ctx.fillText('SUBMITTED WEEK RESULTS', leftX, padding + 190);
 			ctx.fillText('UPDATED LEAGUE TABLE', rightX, padding + 190);
 			ctx.fillStyle = '#444247';
 			ctx.fillRect(padding, padding + headerHeight - 20, width - padding * 2, 1);
