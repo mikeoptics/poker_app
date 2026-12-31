@@ -2420,6 +2420,11 @@ function startCasting() {
 						<div><h1>Players</h1></div>
 						<div class="director-player-count"><strong>{activePlayerCount}</strong><span>REMAINING</span></div>
 					</div>
+					{#if activePlayerCount === 0 && eliminatedPlayers.length > 0}
+						<button class="home-primary-action" type="button" onclick={() => { weeklyWorkflowDismissed = false; showHistoricalLeagueEditor = false; }}>
+							Open results submission <span>→</span>
+						</button>
+					{/if}
 
 					{#if activePlayers.length === 0 && eliminatedPlayers.length === 0}
 						<div class="director-empty">No players have been added to this tournament yet.</div>
