@@ -201,13 +201,16 @@
 		sharing = true;
 		shareStatus = '';
 		try {
-			// Fetch the live Redtooth standings after submission so the share image
-			// reflects the updated league table, not the tournament finishing order.
-			const standingsResponse = await fetch('/api/redtooth');
-			const standingsData = await readApiResponse(standingsResponse, 'Loading updated league scores failed');
-			if (!standingsResponse.ok || !standingsData.ok) throw new Error(standingsData.error || 'Unable to load updated league scores.');
-			const leaguePlayers = [...(standingsData.players ?? [])].sort((a, b) => Number(a.position) - Number(b.position));
-			if (!leaguePlayers.length) throw new Error('Redtooth returned no league scores to share.');
+			// Read both the saved week placements and refreshed league table
+			// directly from Redtooth after submission. Never use local tournament
+			// positions as a substitute for the website's recorded results.
+			const resultsResponse = await fetch(`/api/redtooth?mode=share-results&gameId=${encodeURIComponent(selected.gameId)}`);
+			const resultsData = await readApiResponse(resultsResponse, 'Loading submitted Redtooth results failed');
+			if (!resultsResponse.ok || !resultsData.ok) throw new Error(resultsData.error || 'Unable to load submitted Redtooth results.');
+			const todayRows = resultsData.weekPlayers ?? [];
+			const leaguePlayers = [...(resultsData.leaguePlayers ?? [])].sort((a, b) => Number(a.position) - Number(b.position));
+			if (!todayRows.length) throw new Error('Redtooth returned no saved finishing positions for this week.');
+			if (!leaguePlayers.length) throw new Error('Redtooth returned no updated league scores to share.');
 			const width = 1600;
 			const padding = 64;
 			const gap = 48;
@@ -216,7 +219,6 @@
 			const rightX = padding + columnWidth + gap;
 			const rowHeight = 48;
 			const headerHeight = 230;
-			const todayRows = finishingOrder;
 			const height = padding * 2 + headerHeight + Math.max(todayRows.length, leaguePlayers.length, 1) * rowHeight;
 			const canvas = document.createElement('canvas');
 			canvas.width = width;
@@ -235,7 +237,7 @@
 			ctx.fillStyle = '#8fa99a';
 			ctx.font = '800 21px system-ui, sans-serif';
 			ctx.fillText('TODAY\'S RESULTS', leftX, padding + 190);
-			ctx.fillText('UPDATED LEAGUE RESULTS', rightX, padding + 190);
+			ctx.fillText('UPDATED LEAGUE TABLE', rightX, padding + 190);
 			ctx.fillStyle = '#444247';
 			ctx.fillRect(padding, padding + headerHeight - 20, width - padding * 2, 1);
 			todayRows.forEach((player, index) => {
@@ -293,7 +295,7 @@
 				shareStatus = 'Updated league standings downloaded. Attach the image to your WhatsApp group.';
 			}
 		} catch (error) {
-			shareStatus = error instanceof Error && error.name === 'AbortError' ? 'Sharing cancelled.' : 'Unable to create or share the updated league standings image.';
+			shareStatus = error instanceof Error && error.name === 'AbortError' ? 'Sharing cancelled.' : error instanceof Error ? error.message : 'Unable to create or share the updated league standings image.';
 		} finally {
 			sharing = false;
 		}
