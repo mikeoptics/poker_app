@@ -303,7 +303,7 @@
 </script>
 
 <dialog open class="workflow" aria-labelledby="workflow-title" onclick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-	<div class="panel" onclick={(event) => event.stopPropagation()}>
+	<div class="panel">
 		<button class="close-button" type="button" aria-label="Close results" onclick={onClose}>×</button>
 		{#if !selected && !editingWeek}
 			<p class="eyebrow">REDTOOTH · WEEKLY RECORD</p>
@@ -474,7 +474,7 @@
 	button{font:inherit;cursor:pointer}
 	.primary,.secondary{min-height:44px;padding:10px 16px;border-radius:8px;font-weight:800}
 	.primary{border:1px solid #98483D;background:#98483D;color:#F1EEE9}.secondary{border:1px solid #58635d;background:#27332d;color:#F1EEE9}
-	button:disabled{opacity:.55;cursor:wait}.text-button{margin-top:18px;padding:8px 0;border:0;background:transparent;color:#AAA5A0}
+	button:disabled{opacity:.55;cursor:wait}
 	.error{color:#efaaaa}.success{color:#9bd5a8}
 	@media(max-width:520px){.week-option{grid-template-columns:1fr auto}.week-option small{grid-column:1/-1}.result-row{grid-template-columns:48px minmax(0,1fr) 82px}.actions{flex-direction:column}.actions button{width:100%}}
 
