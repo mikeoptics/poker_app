@@ -832,9 +832,14 @@ export async function GET({ url, cookies }) {
 			if (Number(venueState?.redtoothWeek?.gameId) !== gameId || !venueState?.redtoothWeek?.submittedAt) {
 				return json({ ok: false, error: 'This Redtooth week has not been submitted by STACKS.' }, { status: 409 });
 			}
-			const [weekResponse, league] = await Promise.all([
+			// The share image only needs the current season's standings. Avoid
+			// getLeagueTable() here: it also fetches the previous season and builds
+			// an autocomplete directory, adding an unnecessary Redtooth request
+			// to this time-sensitive share operation.
+			const current = getRedtoothSeason();
+			const [weekResponse, leaguePlayers] = await Promise.all([
 				redtoothDirectorRequest(REDTOOTH_EDIT_URL + gameId, session.cookie),
-				getLeagueTable(session.venueId)
+				fetchSeasonTable(session.venueId, current.season, current.yearId)
 			]);
 			const weekHtml = await weekResponse.text();
 			if (/loginTournamentDirector|name=["']password["']/i.test(weekHtml) && !/<select\b/i.test(weekHtml)) {
@@ -844,11 +849,11 @@ export async function GET({ url, cookies }) {
 				.filter((player) => player.position > 0)
 				.sort((a, b) => a.position - b.position);
 			if (!weekPlayers.length) throw new Error('Redtooth did not return the saved finishing positions for this week.');
-			if (!league.players?.length) throw new Error('Redtooth did not return the updated league table.');
+			if (!leaguePlayers.length) throw new Error('Redtooth did not return the updated league table.');
 			return json({
 				ok: true,
 				weekPlayers,
-				leaguePlayers: league.players,
+				leaguePlayers,
 				fetchedAt: new Date().toISOString()
 			});
 		}
