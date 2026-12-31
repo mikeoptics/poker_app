@@ -284,6 +284,9 @@ let showHistoricalLeagueEditor = $state(false);
 				eliminationPosition: activePlayerCount + index + 1
 			}))
 	);
+	const tournamentResults = $derived(activePlayerCount === 1
+		? [{ ...activePlayers[0], eliminationPosition: 1 }, ...eliminatedPlayersByPosition]
+		: eliminatedPlayersByPosition);
 	const eliminatedCount = $derived(eliminatedPlayers.length);
 	const currentBlinds = $derived(levels[currentLevel]);
 
@@ -2176,11 +2179,11 @@ function startCasting() {
 	</main>
 {:else}
 <div class="app" class:mode-play={running && !currentBlinds?.break} class:mode-break={running && currentBlinds?.break} class:mode-paused={!running}>
-	{#if tournamentLoaded && !weeklyWorkflowDismissed && (showHistoricalLeagueEditor || !redtoothWeek || (activePlayerCount === 0 && players.length > 0))}
+	{#if tournamentLoaded && !weeklyWorkflowDismissed && (showHistoricalLeagueEditor || !redtoothWeek || (activePlayerCount <= 1 && players.length > 0))}
 		<WeeklyResultsWorkflow
 			{venueId}
 			{venueName}
-			players={eliminatedPlayersByPosition}
+			players={tournamentResults}
 			{payouts}
 			selectedWeek={redtoothWeek}
 			startInHistoryMode={showHistoricalLeagueEditor}
