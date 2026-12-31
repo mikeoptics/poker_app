@@ -204,7 +204,7 @@
 			// Read both the saved week placements and refreshed league table
 			// directly from Redtooth after submission. Never use local tournament
 			// positions as a substitute for the website's recorded results.
-			const resultsResponse = await fetch(`/api/redtooth?mode=share-results&gameId=${encodeURIComponent(selected.gameId)}`);
+			const resultsResponse = await fetch(`/api/redtooth?mode=share-results&venueId=${encodeURIComponent(venueId)}&gameId=${encodeURIComponent(selected.gameId)}&weekNumber=${encodeURIComponent(selected.weekNumber)}`);
 			const resultsData = await readApiResponse(resultsResponse, 'Loading submitted Redtooth results failed');
 			if (!resultsResponse.ok || !resultsData.ok) throw new Error(resultsData.error || 'Unable to load submitted Redtooth results.');
 			const todayRows = resultsData.weekPlayers ?? [];
