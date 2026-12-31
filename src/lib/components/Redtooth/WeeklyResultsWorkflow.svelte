@@ -22,6 +22,9 @@
 	let weeksError = $state('');
 	let selected = $state();
 	let submitting = $state(false);
+	let showTdLogin = $state(false);
+	let tdUsername = $state('');
+	let tdPassword = $state('');
 	let submitError = $state('');
 	let submitStatus = $state('');
 	let sharing = $state(false);
@@ -141,13 +144,36 @@
 		}
 	}
 
-	async function submitResults() {
+	function submitResults() {
 		if (selected?.demoMode || !selected?.gameId || submitting) return;
-		if (!window.confirm(`Submit the finishing positions for ${selected.label} to Redtooth?`)) return;
+		if (!window.confirm(`Submit the finishing positions for ${selected.label} to Redtooth? You will need to sign in to Redtooth again.`)) return;
+		submitError = '';
+		submitStatus = '';
+		tdUsername = '';
+		tdPassword = '';
+		showTdLogin = true;
+	}
+
+	async function confirmTdLoginAndSubmit() {
+		if (!tdUsername.trim() || !tdPassword || submitting) {
+			submitError = 'Enter your Redtooth Tournament Director username and password.';
+			return;
+		}
 		submitting = true;
 		submitError = '';
 		submitStatus = '';
 		try {
+			const loginResponse = await fetch('/api/td/login', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ username: tdUsername.trim(), password: tdPassword })
+			});
+			const loginData = await readApiResponse(loginResponse, 'Redtooth login failed');
+			if (!loginResponse.ok || !loginData.ok) throw new Error(loginData.error || 'Redtooth login failed.');
+			if (String(loginData.venueId) !== String(venueId)) {
+				await fetch('/api/td/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ logout: true }) });
+				throw new Error('These Redtooth credentials belong to a different venue. No results were submitted.');
+			}
 			const response = await fetch('/api/redtooth', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
@@ -157,10 +183,13 @@
 					results: finishingOrder.map((player) => ({ redtoothId: player.redtoothId, position: player.position }))
 				})
 			});
-			const data = await response.json();
+			const data = await readApiResponse(response, 'Redtooth submission failed');
 			if (!response.ok || !data.ok) throw new Error(data.error || 'Redtooth rejected the results.');
+			tdPassword = '';
+			showTdLogin = false;
 			submitStatus = 'Results submitted to Redtooth.';
 		} catch (error) {
+			tdPassword = '';
 			submitError = error instanceof Error ? error.message : 'Unable to submit results.';
 		} finally {
 			submitting = false;
@@ -322,6 +351,22 @@
 				</div>
 				<p class="muted">Each finishing position can only be assigned once. Selecting “Not placed” removes that player from the scoring positions.</p>
 			{/if}
+			{#if showTdLogin}
+				<section class="td-login" aria-labelledby="td-login-title">
+					<h3 id="td-login-title">Confirm Tournament Director login</h3>
+					<p class="muted">Sign in to Redtooth again. STACKS will use the fresh session cookie for this submission. Your password is not saved.</p>
+					<label>Redtooth username
+						<input type="text" autocomplete="username" bind:value={tdUsername} disabled={submitting} />
+					</label>
+					<label>Redtooth password
+						<input type="password" autocomplete="current-password" bind:value={tdPassword} disabled={submitting} />
+					</label>
+					<div class="actions">
+						<button class="primary" onclick={confirmTdLoginAndSubmit} disabled={submitting}>{submitting ? 'Signing in and submitting…' : 'Log in and submit results'}</button>
+						<button class="secondary" onclick={() => { showTdLogin = false; tdPassword = ''; }} disabled={submitting}>Cancel</button>
+					</div>
+				</section>
+			{/if}
 			{#if submitError}<p class="error" role="alert">{submitError}</p>{/if}
 			{#if submitStatus}<p class="success" role="status">{submitStatus}</p>{/if}
 			<div class="actions">
@@ -386,6 +431,11 @@
 	.result-row{display:grid;grid-template-columns:72px minmax(0,1fr) 110px;gap:10px;align-items:center;padding:12px 8px;border-bottom:1px solid #30373d}
 	.result-head{color:#AAA5A0;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
 	.result-row span{overflow-wrap:anywhere}.payout{text-align:right;color:#B65345;font-variant-numeric:tabular-nums}
+	.td-login{display:grid;gap:12px;margin:18px 0;padding:18px;border:1px solid #66534e;border-radius:12px;background:#19191b}
+	.td-login h3{margin:0;font-size:17px}
+	.td-login p{margin:0;font-size:13px}
+	.td-login label{display:grid;gap:6px;color:#D8D2CC;font-size:13px;font-weight:700}
+	.td-login input{width:100%;min-height:44px;padding:10px 12px;border:1px solid #555158;border-radius:8px;background:#101012;color:#F1EEE9;font:inherit}
 	.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 	button{font:inherit;cursor:pointer}
 	.primary,.secondary{min-height:44px;padding:10px 16px;border-radius:8px;font-weight:800}
