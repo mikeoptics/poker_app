@@ -29,6 +29,20 @@
 
 	const placementOptions = Array.from({ length: 101 }, (_, index) => index);
 
+	async function readApiResponse(response, action) {
+		const text = await response.text();
+		const contentType = response.headers.get('content-type') || '';
+		if (!contentType.includes('application/json')) {
+			const preview = text.replace(/\\s+/g, ' ').slice(0, 180);
+			if (/<!doctype\\s+html|<html/i.test(text)) {
+				throw new Error(`${action}: the server returned an HTML page instead of JSON (HTTP ${response.status}). This usually means the API request was redirected to a login page or the deployed app is serving its fallback page. ${preview}`);
+			}
+			throw new Error(`${action}: expected JSON but received ${contentType || 'an unknown response'} (HTTP ${response.status}). ${preview}`);
+		}
+		try { return JSON.parse(text); }
+		catch { throw new Error(`${action}: the server returned invalid JSON (HTTP ${response.status}). ${text.slice(0, 180)}`); }
+	}
+
 	const finishingOrder = $derived([...players]
 		.map((player) => ({
 			...player,
@@ -50,7 +64,7 @@
 				if (selectedWeek.submittedAt) submitStatus = 'Results were already submitted to Redtooth.';
 			}
 			const response = await fetch('/api/redtooth?mode=weeks');
-			const data = await response.json();
+			const data = await readApiResponse(response, 'Redtooth request failed');
 			if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to load Redtooth weeks.');
 			weeks = data.weeks ?? [];
 			recordedWeeks = data.recordedWeeks ?? [];
@@ -161,7 +175,7 @@
 			// Fetch the live Redtooth standings after submission so the share image
 			// reflects the updated league table, not the tournament finishing order.
 			const standingsResponse = await fetch('/api/redtooth');
-			const standingsData = await standingsResponse.json();
+			const standingsData = await readApiResponse(standingsResponse, 'Loading updated league scores failed');
 			if (!standingsResponse.ok || !standingsData.ok) throw new Error(standingsData.error || 'Unable to load updated league scores.');
 			const leaguePlayers = [...(standingsData.players ?? [])].sort((a, b) => Number(a.position) - Number(b.position));
 			if (!leaguePlayers.length) throw new Error('Redtooth returned no league scores to share.');
