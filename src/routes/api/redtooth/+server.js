@@ -806,6 +806,40 @@ export async function GET({ url, cookies }) {
 			});
 		}
 
+		if (mode === 'share-results') {
+			// Sharing uses Redtooth's public venue and player-graph endpoints.
+			// It deliberately does not require a Tournament Director session.
+			const venueId = url.searchParams.get('venueId') ?? '';
+			const gameId = Number(url.searchParams.get('gameId'));
+			const weekNumber = Number(url.searchParams.get('weekNumber'));
+			if (!/^\\d+$/.test(venueId) || Number(venueId) <= 0) {
+				return json({ ok: false, error: 'A valid Redtooth venue is required.' }, { status: 400 });
+			}
+			if (!Number.isSafeInteger(gameId) || gameId <= 0 || !Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 13) {
+				return json({ ok: false, error: 'A valid submitted Redtooth week is required.' }, { status: 400 });
+			}
+			const venueState = readVenue(venueId);
+			if (Number(venueState?.redtoothWeek?.gameId) !== gameId || !venueState?.redtoothWeek?.submittedAt) {
+				return json({ ok: false, error: 'This Redtooth week has not been submitted by STACKS.' }, { status: 409 });
+			}
+			const current = getRedtoothSeason();
+			const leaguePlayers = await fetchSeasonTable(venueId, current.season, current.yearId);
+			const roster = leaguePlayers.filter((player) => Number.isSafeInteger(Number(player.redtoothId)) && Number(player.redtoothId) > 0);
+			if (!roster.length) throw new Error('The public Redtooth venue page returned no player IDs.');
+			const graphResults = await mapWithConcurrency(roster, 6, async (player) => {
+				const weeks = await fetchPlayerGraphData(Number(player.redtoothId), current.season, current.yearId);
+				const week = weeks.find((entry) => entry.weekNumber === weekNumber);
+				return week && week.points > 0
+					? { redtoothId: Number(player.redtoothId), name: player.name, points: week.points }
+					: null;
+			});
+			const weekPlayers = rankPlayersByPoints(graphResults.filter(Boolean))
+				.sort((a, b) => a.position - b.position || a.name.localeCompare(b.name, 'en-GB'));
+			if (!weekPlayers.length) throw new Error(`The public Redtooth player graphs contain no results for Week ${weekNumber}.`);
+			if (!leaguePlayers.length) throw new Error('Redtooth did not return the updated public league table.');
+			return json({ ok: true, weekPlayers, leaguePlayers, fetchedAt: new Date().toISOString() });
+		}
+
 		const session = getTdSession(cookies);
 		if (mode === 'cookie-diagnostics') {
 			if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
@@ -821,58 +855,6 @@ export async function GET({ url, cookies }) {
 		if (mode === 'weeks') {
 			const result = await getDirectorWeeks(session);
 			return json({ ok: true, ...result });
-		}
-
-		if (mode === 'share-results') {
-			const gameId = Number(url.searchParams.get('gameId'));
-			if (!Number.isSafeInteger(gameId) || gameId <= 0) {
-				return json({ ok: false, error: 'A valid Redtooth week is required.' }, { status: 400 });
-			}
-			const venueState = readVenue(session.venueId);
-			if (Number(venueState?.redtoothWeek?.gameId) !== gameId || !venueState?.redtoothWeek?.submittedAt) {
-				return json({ ok: false, error: 'This Redtooth week has not been submitted by STACKS.' }, { status: 409 });
-			}
-			// The share image only needs the current season's standings. Avoid
-			// getLeagueTable() here: it also fetches the previous season and builds
-			// an autocomplete directory, adding an unnecessary Redtooth request
-			// to this time-sensitive share operation.
-			const current = getRedtoothSeason();
-			const [weekResponse, leaguePlayers] = await Promise.all([
-				redtoothDirectorRequest(REDTOOTH_EDIT_URL + gameId, session.cookie),
-				fetchSeasonTable(session.venueId, current.season, current.yearId)
-			]);
-			const weekHtml = await weekResponse.text();
-			const weekPlayers = parseDirectorWeekPlayers(weekHtml)
-				.filter((player) => player.position > 0)
-				.sort((a, b) => a.position - b.position);
-
-			// Do not infer an expired session from a generic password field:
-			// Redtooth may include account/password markup on otherwise valid
-			// director pages. The final URL and actual score controls are stronger
-			// indicators of whether this request reached the requested edit page.
-			const redirectedToLogin = /\/venue_admin\/login(?:[/?#]|$)/i.test(weekResponse.url);
-			const loginPage = /id=["']loginTournamentDirector["']/i.test(weekHtml)
-				|| (/name=["']password["']/i.test(weekHtml) && weekPlayers.length === 0);
-			if (redirectedToLogin || loginPage) {
-				console.error('Redtooth share-results authentication diagnostic:', {
-					status: weekResponse.status,
-					finalUrl: weekResponse.url,
-					title: cleanText(weekHtml.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? ''),
-					passwordField: /name=["']password["']/i.test(weekHtml),
-					scoreSelectCount: [...weekHtml.matchAll(/<select\b/gi)].length,
-					parsedPlayerCount: weekPlayers.length,
-					pageStart: cleanText(weekHtml).slice(0, 350)
-				});
-				throw new Error('Redtooth redirected the submitted-week request to its login page. The Tournament Director session needs to be refreshed.');
-			}
-			if (!weekPlayers.length) throw new Error('Redtooth did not return the saved finishing positions for this week.');
-			if (!leaguePlayers.length) throw new Error('Redtooth did not return the updated league table.');
-			return json({
-				ok: true,
-				weekPlayers,
-				leaguePlayers,
-				fetchedAt: new Date().toISOString()
-			});
 		}
 
 		const requestedVenueId = String(session.venueId);
