@@ -331,6 +331,66 @@ async function getLeagueTable(venueId) {
 const REDTOOTH_WEEKS_URL = 'https://www.redtoothpoker.com/venue_admin/GetYearSeasonWeeksTable';
 const REDTOOTH_EDIT_URL = 'https://www.redtoothpoker.com/venue_admin/editscores/';
 const REDTOOTH_UPDATE_URL = 'https://www.redtoothpoker.com/venue_admin/UpdateScores';
+const REDTOOTH_HOME_URL = 'https://www.redtoothpoker.com/venue_admin/home';
+
+function getSetCookieHeaders(headers) {
+	if (typeof headers.getSetCookie === 'function') return headers.getSetCookie();
+	const value = headers.get('set-cookie');
+	return value ? [value] : [];
+}
+
+function describeCookie(header) {
+	const parts = String(header).split(';').map((part) => part.trim());
+	const first = parts.shift() || '';
+	const separator = first.indexOf('=');
+	const attributes = {};
+	for (const part of parts) {
+		const index = part.indexOf('=');
+		const key = (index < 0 ? part : part.slice(0, index)).trim().toLowerCase();
+		const value = index < 0 ? true : part.slice(index + 1).trim();
+		if (key) attributes[key] = value;
+	}
+	return {
+		name: separator < 0 ? first : first.slice(0, separator),
+		valuePresent: separator >= 0 && first.slice(separator + 1).length > 0,
+		attributes: {
+			expires: attributes.expires ?? null,
+			'max-age': attributes['max-age'] ?? null,
+			domain: attributes.domain ?? null,
+			path: attributes.path ?? null,
+			secure: Boolean(attributes.secure),
+			httponly: Boolean(attributes.httponly),
+			samesite: attributes.samesite ?? null
+		}
+	};
+}
+
+async function inspectRedtoothCookie(session) {
+	const requestedAt = new Date().toISOString();
+	const response = await fetch(REDTOOTH_HOME_URL, {
+		headers: { 'User-Agent': 'Mozilla/5.0', Cookie: session.cookie },
+		redirect: 'follow',
+		signal: AbortSignal.timeout(20000)
+	});
+	const setCookies = getSetCookieHeaders(response.headers).map(describeCookie);
+	const body = await response.text();
+	const cookieNamesSent = String(session.cookie || '').split(';')
+		.map((part) => part.trim().split('=', 1)[0]).filter(Boolean);
+	return {
+		requestedAt,
+		requestUrl: REDTOOTH_HOME_URL,
+		status: response.status,
+		ok: response.ok,
+		finalUrl: response.url,
+		authenticated: !/loginTournamentDirector|name=["'](?:password|venue_password)["']/i.test(body)
+			&& !/\/venue_admin\/login(?:[/?#]|$)/i.test(response.url),
+		cookieNamesSent,
+		setCookieCount: setCookies.length,
+		setCookies,
+		note: 'Cookie values are deliberately redacted. A Set-Cookie response indicates renewal; no Set-Cookie response does not prove the server-side session has no inactivity timeout.'
+	};
+}
+
 
 async function redtoothDirectorRequest(url, cookie, body) {
 	const response = await fetch(url, {
@@ -747,6 +807,11 @@ export async function GET({ url, cookies }) {
 		}
 
 		const session = getTdSession(cookies);
+		if (mode === 'cookie-diagnostics') {
+			if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
+			const diagnostics = await inspectRedtoothCookie(session);
+			return json({ ok: true, ...diagnostics });
+		}
 		if (mode === 'year-end') {
 			if (!session) return json({ ok: false, error: 'TD login required.' }, { status: 401 });
 			const result = await getYearEndPollData(session.venueId, Number(url.searchParams.get('year') ?? 2026));
