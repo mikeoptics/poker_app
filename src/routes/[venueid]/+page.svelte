@@ -769,11 +769,11 @@ let showHistoricalLeagueEditor = $state(false);
 	}
 
 	function nextLevel() {
-		if (currentLevel < levels.length - 1) void sendTimerCommand('nextLevel');
+		if (!running && currentLevel < levels.length - 1) void sendTimerCommand('nextLevel');
 	}
 
 	function previousLevel() {
-		if (currentLevel > 0) void sendTimerCommand('previousLevel');
+		if (!running && currentLevel > 0) void sendTimerCommand('previousLevel');
 	}
 
 	/** @param {number} index */
@@ -2365,7 +2365,7 @@ function startCasting() {
 			>
 				<div class="director-sticky-timer">
 				<div class="director-level-bar">
-					<button class="level-arrow" aria-label="Previous blind level" onclick={previousLevel} disabled={currentLevel === 0}>◀</button>
+					<button class="level-arrow" aria-label="Previous blind level" onclick={previousLevel} disabled={running || currentLevel === 0}>◀</button>
 					<button class="level-main" onclick={toggleTimer} aria-label={running ? 'Pause tournament timer' : 'Resume tournament timer'}>
 						<span class="director-eyebrow">LEVEL {currentLevel + 1} OF {levels.length} · {running ? 'RUNNING' : 'PAUSED'}</span>
 						<span class="director-clock">{formattedTime}</span>
@@ -2378,7 +2378,7 @@ function startCasting() {
 						{/if}
 						<span class="director-hint">TAP TO {running ? 'PAUSE' : 'START'}</span>
 					</button>
-					<button class="level-arrow" aria-label="Next blind level" onclick={nextLevel} disabled={currentLevel >= levels.length - 1}>▶</button>
+					<button class="level-arrow" aria-label="Next blind level" onclick={nextLevel} disabled={running || currentLevel >= levels.length - 1}>▶</button>
 				</div>
 				<div class="director-progress"><div
 					class:progress-paused={!running}
@@ -2394,7 +2394,7 @@ function startCasting() {
 				{#if timerCompact}
 					<div class="director-compact-overlay" transition:fly={{ y: -18, duration: 180 }}>
 						<div class="director-level-bar">
-							<button class="level-arrow" aria-label="Previous blind level" onclick={previousLevel} disabled={currentLevel === 0}>◀</button>
+							<button class="level-arrow" aria-label="Previous blind level" onclick={previousLevel} disabled={running || currentLevel === 0}>◀</button>
 							<button class="level-main" onclick={toggleTimer} aria-label={running ? 'Pause tournament timer' : 'Resume tournament timer'}>
 								<span class="director-clock">{formattedTime}</span>
 								{#if currentBlinds?.break}
@@ -2405,7 +2405,7 @@ function startCasting() {
 									<span class="director-blinds">{currentBlinds?.sb} / {currentBlinds?.bb}</span>
 								{/if}
 							</button>
-							<button class="level-arrow" aria-label="Next blind level" onclick={nextLevel} disabled={currentLevel >= levels.length - 1}>▶</button>
+							<button class="level-arrow" aria-label="Next blind level" onclick={nextLevel} disabled={running || currentLevel >= levels.length - 1}>▶</button>
 						</div>
 						<div class="director-progress"><div
 							class:progress-paused={!running}
