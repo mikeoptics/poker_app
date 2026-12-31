@@ -837,7 +837,7 @@ export async function GET({ url, cookies }) {
 				getLeagueTable(session.venueId)
 			]);
 			const weekHtml = await weekResponse.text();
-			if (/loginTournamentDirector|name=["']password["']/i.test(weekHtml) && !/<select\\b/i.test(weekHtml)) {
+			if (/loginTournamentDirector|name=["']password["']/i.test(weekHtml) && !/<select\b/i.test(weekHtml)) {
 				throw new Error('Redtooth session expired while retrieving the submitted results.');
 			}
 			const weekPlayers = parseDirectorWeekPlayers(weekHtml)
